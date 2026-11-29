@@ -26,7 +26,7 @@
   --bg-page: #060711;
   --glass-surface: rgba(11, 13, 24, 0.40);
   --glass-card: rgba(12, 14, 26, 0.44);
-  --glass-stock-card: rgba(11, 13, 24, 0.58);
+  --glass-stock-card: rgba(11, 13, 24, 0.60);
   --glass-elevated: rgba(14, 16, 30, 0.72);
   --glass-hover: rgba(24, 26, 46, 0.62);
   --glass-blur: 14px;
@@ -149,7 +149,7 @@
 [data-theme="dark"][data-glass="standard"] {
   --glass-surface: rgba(11, 13, 24, 0.58);
   --glass-card: rgba(12, 14, 26, 0.62);
-  --glass-stock-card: rgba(11, 13, 24, 0.74);
+  --glass-stock-card: rgba(10, 12, 22, 0.80);
   --glass-elevated: rgba(14, 16, 30, 0.84);
   --glass-blur: 16px;
   --field: rgba(11, 13, 24, 0.72);
@@ -159,7 +159,7 @@
 [data-theme="dark"][data-glass="opaque"] {
   --glass-surface: rgba(10, 12, 22, 0.80);
   --glass-card: rgba(12, 14, 26, 0.84);
-  --glass-stock-card: rgba(10, 12, 22, 0.90);
+  --glass-stock-card: rgba(10, 12, 22, 0.92);
   --glass-elevated: rgba(14, 16, 30, 0.94);
   --glass-blur: 18px;
   --field: rgba(10, 12, 22, 0.88);
@@ -170,7 +170,7 @@
   --bg-page: #F7F8FC;
   --glass-surface: rgba(255, 255, 255, 0.46);
   --glass-card: rgba(255, 255, 255, 0.50);
-  --glass-stock-card: rgba(255, 255, 255, 0.64);
+  --glass-stock-card: rgba(255, 255, 255, 0.66);
   --glass-elevated: rgba(255, 255, 255, 0.82);
   --glass-hover: rgba(255, 255, 255, 0.76);
   --glass-blur: 12px;
@@ -237,7 +237,7 @@
 [data-theme="light"][data-glass="standard"] {
   --glass-surface: rgba(255, 255, 255, 0.64);
   --glass-card: rgba(255, 255, 255, 0.68);
-  --glass-stock-card: rgba(255, 255, 255, 0.80);
+  --glass-stock-card: rgba(255, 255, 255, 0.86);
   --glass-elevated: rgba(255, 255, 255, 0.90);
   --glass-blur: 14px;
   --field: rgba(255, 255, 255, 0.78);
@@ -247,7 +247,7 @@
 [data-theme="light"][data-glass="opaque"] {
   --glass-surface: rgba(255, 255, 255, 0.86);
   --glass-card: rgba(255, 255, 255, 0.90);
-  --glass-stock-card: rgba(255, 255, 255, 0.94);
+  --glass-stock-card: rgba(255, 255, 255, 0.96);
   --glass-elevated: rgba(255, 255, 255, 0.96);
   --glass-blur: 16px;
   --field: rgba(255, 255, 255, 0.94);
@@ -276,13 +276,16 @@
   100% { background-position: 0% 50%, 0% 50%; }
 }
 
-.sig-star-svg {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  vertical-align: -2px;
+.sig-star-svg,
+.sig-svg-lock {
+  display: inline-block;
+  vertical-align: -0.18em;
   flex-shrink: 0;
-  filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.55));
+  filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.7));
+}
+[data-theme="light"] .sig-star-svg,
+[data-theme="light"] .sig-svg-lock {
+  filter: drop-shadow(0 0 2px rgba(124, 58, 237, 0.25));
 }
 
 /* ==========================================================================
@@ -825,8 +828,10 @@ body.sigma-v15-active .ob-ticker,
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
-/* Standalone 1-Layer Investment Thesis Cards (+1 Tier Glass Compensation) */
-.truth-thesis-card {
+/* Standalone 1-Layer Investment Thesis & Wiki Cards (+1 Tier Glass Compensation) */
+.truth-thesis-card,
+body.sigma-v15-active .grid-3 > .ob-card,
+body.sigma-v15-active .grid-2 > div > .ob-card {
   background: var(--glass-stock-card) !important;
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));

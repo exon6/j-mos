@@ -1697,8 +1697,8 @@
     `;
   }
 
-  function renderPrismStarSvg(size = 12) {
-    return `<svg class="sig-star-svg" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1.6 15.1,8.1 22.2,9 17,14 18.3,21.1 12,17.7 5.7,21.1 7,14 1.8,9 8.9,8.1" fill="none" stroke="url(#tl-lock-prism)" stroke-width="1.8" stroke-linejoin="round"/><polygon points="12,6.2 13.7,9.8 17.6,10.3 14.8,13 15.5,16.9 12,15 8.5,16.9 9.2,13 6.4,10.3 10.3,9.8" fill="url(#tl-lock-prism)"/></svg>`;
+  function renderPrismStarSvg(size = 13) {
+    return `<svg class="sig-svg-lock" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="display:inline-block;vertical-align:-0.18em;flex-shrink:0;"><polygon points="12.0,1.4 14.7,8.3 22.1,8.7 16.4,13.4 18.2,20.6 12.0,16.6 5.8,20.6 7.6,13.4 1.9,8.7 9.3,8.3" fill="none" stroke="url(#tl-lock-prism)" stroke-width="1.4" stroke-linejoin="round"/><polygon points="12.0,6.9 13.3,10.2 16.9,10.4 14.1,12.7 15.0,16.1 12.0,14.2 9.0,16.1 9.9,12.7 7.1,10.4 10.7,10.2" fill="url(#tl-lock-prism)"/></svg>`;
   }
 
   /* 4. Investing & LLM Wiki View */
@@ -2305,7 +2305,7 @@
           ${
             autoLoginActive
               ? "✓ <strong>이 기기 자동 로그인 활성됨</strong> — 들어갈 때마다 PAT나 비밀번호를 입력할 필요 없이 접속 즉시 열립니다."
-              : "■ 현재 세션 또는 비밀번호 잠금 모드입니다. 아래에서 [이 기기에서 자동 로그인 유지]를 켜면 다음부터 입력 없이 바로 열립니다."
+              : "● 현재 세션 또는 비밀번호 잠금 모드입니다. 아래에서 [이 기기에서 자동 로그인 유지]를 켜면 다음부터 입력 없이 바로 열립니다."
           }
         </div>
       </div>
