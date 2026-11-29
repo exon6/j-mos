@@ -1,68 +1,92 @@
 /*!
- * SIGMA OS × TRUTHLINE v15.12 Theme Bridge
- * - Attaches 100K Nebula Flux (Dark) / 0-Particle Contour+Silk Aurora (Light) & Global Click Pulse
- * - Directly connects to Sigma OS's native #btn-theme-toggle (zero duplicate theme toggle UI)
- * - Mounts a non-intrusive collapsible bottom-right Mini Theme Dock (✦) for glass, calm/active/off motion, shader mode & pulse
+ * TRUTH OS × TRUTHLINE v15.12 Theme Bridge
+ * - Locked 100K Nebula Flux (Dark) / 0-Particle Contour+Silk Aurora (Light) & Active Motion
+ * - Syncs header pill segmented controls ([투명 | 표준 | 불투명] + [다크 | 화이트])
+ * - Collapsible bottom-right mini dock (✦) for Dark Shader mode (성운 / 파형 / 링 오브) & Global Pulse
+ * - Smoothly migrates legacy sigma_v15_cfg without touching any Vault/Drive/PAT keys
  */
 (function () {
   'use strict';
 
-  const KEY = 'sigma_v15_cfg';
+  const KEY = 'truth_os_v15_cfg';
+  const LEGACY_KEY = 'sigma_v15_cfg';
   const NATIVE_THEME_KEY = 'sigma_web_theme_v2';
+  const VALID_GLASS = ['translucent', 'standard', 'opaque'];
+  const FIXED_DENSITY = 100000;
+  const FIXED_MOTION = 'active';
 
-  const savedV15 = (() => {
-    try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (_) { return {}; }
-  })();
-  const nativeSavedTheme = localStorage.getItem(NATIVE_THEME_KEY);
-
-  const cfg = Object.assign({
-    theme: nativeSavedTheme || savedV15.theme || 'dark',
-    glass: 'translucent',
-    mode: 'nebula',
-    density: 100000,
-    motion: 'calm', // Reading-focused 24% speed default; 1-click toggle to active / off
-    collapsed: false
-  }, savedV15);
-  if (nativeSavedTheme === 'dark' || nativeSavedTheme === 'light') {
-    cfg.theme = nativeSavedTheme;
+  function loadCfg() {
+    let raw = {};
+    try {
+      const current = localStorage.getItem(KEY);
+      const legacy = localStorage.getItem(LEGACY_KEY);
+      raw = JSON.parse(current || legacy || '{}') || {};
+    } catch (_) {
+      raw = {};
+    }
+    const nativeTheme = localStorage.getItem(NATIVE_THEME_KEY);
+    const theme = (nativeTheme === 'dark' || nativeTheme === 'light')
+      ? nativeTheme
+      : (raw.theme === 'light' ? 'light' : 'dark');
+    const glass = VALID_GLASS.includes(raw.glass) ? raw.glass : 'translucent';
+    const mode = (raw.mode === 'nebula' || raw.mode === 'wave' || raw.mode === 'orb') ? raw.mode : 'nebula';
+    return {
+      theme,
+      glass,
+      mode,
+      density: FIXED_DENSITY,
+      motion: FIXED_MOTION,
+      collapsed: !!raw.collapsed
+    };
   }
 
+  const cfg = loadCfg();
   let engine = null;
   let syncingAttr = false;
 
   function save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify(cfg));
+      const payload = JSON.stringify({
+        theme: cfg.theme,
+        glass: cfg.glass,
+        mode: cfg.mode,
+        collapsed: cfg.collapsed
+      });
+      localStorage.setItem(KEY, payload);
+      localStorage.setItem(LEGACY_KEY, payload);
       localStorage.setItem(NATIVE_THEME_KEY, cfg.theme);
     } catch (_) {}
   }
 
-  function syncNativeThemeBtn() {
-    const btn = document.getElementById('btn-theme-toggle');
-    if (!btn) return;
-    btn.setAttribute('data-pulse-color', 'violet');
-    btn.textContent = cfg.theme === 'dark' ? '🌙 다크 100K' : '☀️ 화이트 등고선';
-    btn.title = '다크 100K 성운 플럭스 / 화이트 등고선·실크 오로라 전환';
-  }
+  function syncControls() {
+    document.querySelectorAll('[data-set-theme]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.setTheme === cfg.theme);
+    });
+    document.querySelectorAll('[data-set-glass]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.setGlass === cfg.glass);
+    });
 
-  function syncDock() {
     const dock = document.getElementById('sigma-v15-dock');
     if (!dock) return;
     dock.classList.toggle('collapsed', !!cfg.collapsed);
-    const themeBtn = dock.querySelector('[data-dk="theme"]');
-    const glassBtn = dock.querySelector('[data-dk="glass"]');
-    const motionBtn = dock.querySelector('[data-dk="motion"]');
-    const modeBtn = dock.querySelector('[data-dk="mode"]');
-    if (themeBtn) themeBtn.textContent = cfg.theme === 'dark' ? '🌙 다크 100K' : '☀️ 화이트 등고선';
-    if (glassBtn) glassBtn.textContent = cfg.glass === 'translucent' ? '유리: 투명' : '유리: 표준';
-    if (motionBtn) motionBtn.textContent = cfg.motion === 'active' ? '모션: 역동' : (cfg.motion === 'calm' ? '모션: 집중읽기' : '모션: 끄기');
-    if (modeBtn) {
-      modeBtn.style.display = cfg.theme === 'dark' ? 'inline-block' : 'none';
-      modeBtn.textContent = cfg.mode === 'nebula' ? '성운' : (cfg.mode === 'wave' ? '파형' : '링 오브');
-    }
+
+    const shaderWrap = dock.querySelector('[data-dk-shader-wrap]');
+    if (shaderWrap) shaderWrap.style.display = cfg.theme === 'dark' ? 'inline-flex' : 'none';
+    dock.querySelectorAll('[data-dk-shader]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.dkShader === cfg.mode);
+    });
+
+    const mobTheme = dock.querySelector('[data-dk="theme"]');
+    const mobGlass = dock.querySelector('[data-dk="glass"]');
+    if (mobTheme) mobTheme.textContent = cfg.theme === 'dark' ? '다크' : '화이트';
+    if (mobGlass) mobGlass.textContent = cfg.glass === 'translucent' ? '투명' : (cfg.glass === 'standard' ? '표준' : '불투명');
   }
 
   function apply() {
+    if (!VALID_GLASS.includes(cfg.glass)) cfg.glass = 'translucent';
+    cfg.density = FIXED_DENSITY;
+    cfg.motion = FIXED_MOTION;
+
     syncingAttr = true;
     document.documentElement.setAttribute('data-theme', cfg.theme);
     document.documentElement.setAttribute('data-glass', cfg.glass);
@@ -72,41 +96,64 @@
     if (engine) {
       engine.setTheme(cfg.theme);
       engine.setMode(cfg.mode);
-      engine.setDensity(cfg.density);
-      engine.setMotion(cfg.motion);
+      engine.setDensity(FIXED_DENSITY);
+      engine.setMotion(FIXED_MOTION);
     }
-    syncNativeThemeBtn();
-    syncDock();
+    syncControls();
     save();
   }
 
   function mountDock() {
     if (document.getElementById('sigma-v15-dock')) return;
-    const hasNativeToggle = !!document.getElementById('btn-theme-toggle');
     const dock = document.createElement('div');
     dock.id = 'sigma-v15-dock';
-    dock.setAttribute('aria-label', 'Sigma OS v15.12 테마 컨트롤');
+    dock.setAttribute('aria-label', 'TRUTH OS v15.12 셰이더 및 펄스 컨트롤');
     dock.innerHTML = `
-      <button class="dk-btn active" type="button" data-dk="toggle" title="테마 독 접기/펼치기">✦</button>
-      ${hasNativeToggle ? '' : '<button class="dk-btn dk-extra" type="button" data-dk="theme" data-pulse-color="violet"></button>'}
-      <button class="dk-btn dk-extra" type="button" data-dk="glass"></button>
-      <button class="dk-btn dk-extra" type="button" data-dk="motion"></button>
-      <button class="dk-btn dk-extra" type="button" data-dk="mode"></button>
+      <button class="dk-btn active" type="button" data-dk="toggle" title="셰이더 독 접기/펼치기">✦</button>
+      <span class="dk-extra" data-dk-shader-wrap style="display:inline-flex; gap:3px;">
+        <button class="dk-btn" type="button" data-dk-shader="nebula" data-pulse-color="violet">성운</button>
+        <button class="dk-btn" type="button" data-dk-shader="wave" data-pulse-color="violet">파형</button>
+        <button class="dk-btn" type="button" data-dk-shader="orb" data-pulse-color="violet">링 오브</button>
+      </span>
+      <button class="dk-btn dk-extra dk-mobile-only" type="button" data-dk="glass"></button>
+      <button class="dk-btn dk-extra dk-mobile-only" type="button" data-dk="theme" data-pulse-color="violet"></button>
       <button class="dk-btn dk-extra" type="button" data-dk="pulse" data-pulse-color="violet" title="전역 펄스 방출">⚡</button>
     `;
     document.body.appendChild(dock);
 
     dock.addEventListener('click', (e) => {
+      const shBtn = e.target.closest('[data-dk-shader]');
+      if (shBtn) {
+        cfg.mode = shBtn.dataset.dkShader;
+        apply();
+        return;
+      }
       const btn = e.target.closest('[data-dk]');
       if (!btn) return;
       const act = btn.dataset.dk;
       if (act === 'toggle') cfg.collapsed = !cfg.collapsed;
       else if (act === 'theme') cfg.theme = cfg.theme === 'dark' ? 'light' : 'dark';
-      else if (act === 'glass') cfg.glass = cfg.glass === 'translucent' ? 'standard' : 'translucent';
-      else if (act === 'motion') cfg.motion = cfg.motion === 'calm' ? 'active' : (cfg.motion === 'active' ? 'off' : 'calm');
-      else if (act === 'mode') cfg.mode = cfg.mode === 'nebula' ? 'wave' : (cfg.mode === 'wave' ? 'orb' : 'nebula');
-      else if (act === 'pulse' && engine) engine.triggerPulse(window.innerWidth * 0.5, window.innerHeight * 0.45, 'violet');
+      else if (act === 'glass') {
+        const idx = VALID_GLASS.indexOf(cfg.glass);
+        cfg.glass = VALID_GLASS[(idx + 1) % VALID_GLASS.length];
+      } else if (act === 'pulse' && engine) {
+        engine.triggerPulse(window.innerWidth * 0.5, window.innerHeight * 0.45, 'violet');
+      }
       apply();
+    });
+  }
+
+  function bindHeaderControls() {
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-set-theme],[data-set-glass]');
+      if (!t) return;
+      if (t.dataset.setTheme) {
+        cfg.theme = t.dataset.setTheme === 'light' ? 'light' : 'dark';
+        apply();
+      } else if (t.dataset.setGlass) {
+        cfg.glass = VALID_GLASS.includes(t.dataset.setGlass) ? t.dataset.setGlass : 'translucent';
+        apply();
+      }
     });
   }
 
@@ -117,8 +164,7 @@
       if ((current === 'dark' || current === 'light') && current !== cfg.theme) {
         cfg.theme = current;
         if (engine) engine.setTheme(cfg.theme);
-        syncNativeThemeBtn();
-        syncDock();
+        syncControls();
         save();
       }
     });
@@ -130,12 +176,14 @@
       engine = new window.TruthlineBgEngine({
         theme: cfg.theme,
         mode: cfg.mode,
-        density: cfg.density,
-        motion: cfg.motion
+        density: FIXED_DENSITY,
+        motion: FIXED_MOTION
       });
+      window.TruthOsBgEngine = engine;
       window.SigmaBgEngine = engine;
     }
     mountDock();
+    bindHeaderControls();
     observeNativeThemeChanges();
     apply();
   }

@@ -1,4 +1,4 @@
-/* SIGMA OS // ORDERBLOCK FINANCE TERMINAL (Vault Viewer + Built-in Inbox + Zero-Prompt Auto Login) */
+/* TRUTH OS // PERSONAL RESEARCH & VAULT SHELL (Vault Viewer + Built-in Inbox + Zero-Prompt Auto Login) */
 (function () {
   "use strict";
 
@@ -914,7 +914,7 @@
     return `
       <div class="ob-card ob-card--elevated" style="max-width:620px;margin:32px auto;">
         <div class="ob-card__head">
-          <span>PRIVATE VAULT LOCK // 비공개 시그마 OS 인증</span>
+          <span>PRIVATE VAULT LOCK // 비공개 TRUTH OS 인증</span>
           <span class="ob-badge ob-badge--yellow">ZERO DATA EXPOSED</span>
         </div>
         <div class="ob-card__body">
@@ -1578,10 +1578,10 @@
     const clipCount = state.selectedClippingFiles.length;
 
     return `
-      <!-- Minimal Quick Sigma Inbox -->
+      <!-- Minimal Quick TRUTH OS Inbox -->
       <div class="ob-card ob-card--elevated quick-inbox-card">
         <div class="ob-card__head">
-          <span>빠른 시그마 수집함</span>
+          <span>빠른 TRUTH OS 수집함</span>
           <div class="quick-inbox-head-actions">
             ${latestDaily ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(latestDaily.path)}">오늘 노트</button>` : ""}
           </div>
@@ -1839,7 +1839,7 @@
     return `
       <div class="ob-card ob-card--elevated">
         <div class="ob-card__head">
-          <span>ORDERBLOCK INVESTING &amp; LLM WIKI // 6종목 투자 터미널</span>
+          <span>TRUTH OS INVESTING &amp; LLM WIKI // 6종목 투자 터미널</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="ob-btn ob-btn--xs" data-note-path="9. Wiki/overview.md">WIKI OVERVIEW</button>
             <button class="ob-btn ob-btn--xs" data-note-path="9. Wiki/index.md">WIKI INDEX</button>
@@ -2062,19 +2062,27 @@
     if (!container) return;
 
     if (state.mode === "locked") {
+      document.title = "TRUTH OS — Personal Research & Vault Shell";
       container.innerHTML = renderLockedView();
       return;
     }
 
-    if (state.activeTab === "thoughts") container.innerHTML = renderThoughtsView();
-    else if (state.activeTab === "investing") container.innerHTML = renderInvestingView();
-    else if (state.activeTab === "explorer") {
+    if (state.activeTab === "thoughts") {
+      document.title = "생각 · 참고 · 영구노트 · TRUTH OS";
+      container.innerHTML = renderThoughtsView();
+    } else if (state.activeTab === "investing") {
+      document.title = "투자 & LLM 위키 · TRUTH OS";
+      container.innerHTML = renderInvestingView();
+    } else if (state.activeTab === "explorer") {
+      const curNote = state.byPath[state.currentNotePath];
+      document.title = curNote ? `${curNote.name} · TRUTH OS` : "전체 볼트 탐색기 · TRUTH OS";
       container.innerHTML = renderExplorerView();
       if (window.SIGMA_V2) {
         setTimeout(() => window.SIGMA_V2.mountGraphCanvas(state, openNote), 20);
       }
     } else {
       state.activeTab = "triage";
+      document.title = "TRUTH OS — Personal Research & Vault Shell";
       container.innerHTML = renderTriageView();
     }
   }
@@ -2110,7 +2118,7 @@
     const safeTitle = title.replace(/[\\/:*?"<>|]/g, "-").trim();
     const importance = opts.importance || "일반";
     const dateVal = opts.date || today;
-    const sourceVal = opts.source || "시그마 웹 수집함";
+    const sourceVal = opts.source || "TRUTH OS 웹 수집함";
     const summaryVal = opts.summary || "";
 
     if (kind === "thought_temp") {
@@ -2199,7 +2207,7 @@
 
     if (state.token) {
       showToast(`COMMITTING: ${payload.path}`);
-      await ghPutFile(payload.path, payload.content, `feat(inbox): add ${payload.path} via Sigma OS Web`);
+      await ghPutFile(payload.path, payload.content, `feat(inbox): add ${payload.path} via TRUTH OS Web`);
       showToast(`OK — SAVED: ${payload.path}`);
     } else {
       showToast(`OK — SAVED: ${payload.path}`);
@@ -2470,7 +2478,7 @@
         renderAll();
         if (state.token) {
           try {
-            await ghPutFile(p, newRaw, `chore(triage): ${action} on ${n.name} via Sigma OS Web`);
+            await ghPutFile(p, newRaw, `chore(triage): ${action} on ${n.name} via TRUTH OS Web`);
             showToast(`OK — FRONTMATTER UPDATED (${action})`);
           } catch (err) {
             showToast(err.message);
@@ -2569,7 +2577,7 @@
         const titleInput = window.prompt("새 생각 노트의 한 문장 제목을 입력하세요:", "");
         if (!titleInput || !titleInput.trim()) return;
         const leftNote = state.byPath[state.currentNotePath];
-        const sourceLabel = leftNote ? `[[${leftNote.name}]]` : "시그마 좌우 분할 비교";
+        const sourceLabel = leftNote ? `[[${leftNote.name}]]` : "TRUTH OS 좌우 분할 비교";
         const payload = buildNewNotePayload("thought_temp", titleInput.trim(), `참조 원문: ${sourceLabel}\n\n`, {
           date: todayStr(),
           source: sourceLabel,
@@ -2592,7 +2600,7 @@
         if (state.token) {
           try {
             showToast(`COMMITTING ${targetPath}...`);
-            await ghPutFile(targetPath, newRaw, `docs(vault): update ${targetPath} via Sigma OS Split Pane`);
+            await ghPutFile(targetPath, newRaw, `docs(vault): update ${targetPath} via TRUTH OS Split Pane`);
             showToast(`OK — SAVED: ${targetPath}`);
           } catch (err) {
             showToast(err.message);
@@ -2666,7 +2674,7 @@
         if (state.token) {
           try {
             showToast(`COMMITTING DAILY NOTE (${dStr})...`);
-            await ghPutFile(relPath, newRaw, `docs(daily): update habits & review for ${dStr} via Sigma OS Web`);
+            await ghPutFile(relPath, newRaw, `docs(daily): update habits & review for ${dStr} via TRUTH OS Web`);
             showToast(`OK — DAILY NOTE SAVED (${dStr})`);
           } catch (err) {
             showToast(err.message);
@@ -2744,7 +2752,7 @@
             const relPath = `Clippings/${file.name}`;
             upsertNoteInMemory(relPath, text);
             if (state.token) {
-              await ghPutFileBase64(relPath, bytesToB64(rawBytes), `feat(clippings): upload ${file.name} via Sigma OS Web`);
+              await ghPutFileBase64(relPath, bytesToB64(rawBytes), `feat(clippings): upload ${file.name} via TRUTH OS Web`);
             }
           }
           state.selectedClippingFiles = [];
@@ -2798,7 +2806,7 @@
         if (state.token) {
           try {
             showToast("COMMITTING TO VAULT...");
-            await ghPutFile(state.currentNotePath, newRaw, `docs(vault): update ${state.currentNotePath} via Sigma OS Web`);
+            await ghPutFile(state.currentNotePath, newRaw, `docs(vault): update ${state.currentNotePath} via TRUTH OS Web`);
             showToast("OK — SAVED TO VAULT");
           } catch (err) {
             showToast(err.message);

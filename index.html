@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>SIGMA OS // ORDERBLOCK VAULT &amp; INBOX</title>
-  <meta name="description" content="ORDERBLOCK Finance 디자인 시스템 기반 시그마 OS 비공개 Obsidian 볼트 뷰어, 수집함, 생각 노트 및 6종목 투자 터미널" />
+  <title>TRUTH OS — Personal Research &amp; Vault Shell</title>
+  <meta name="description" content="TRUTHLINE v15.12 디자인 시스템 기반 TRUTH OS 비공개 Obsidian 볼트 뷰어, 수집함, 생각 노트 및 투자 리서치 워크스페이스" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap" />
@@ -13,30 +13,43 @@
 </head>
 <body>
   <header class="ob-nav">
-    <div class="ob-nav__mark" id="brand-home" title="SIGMA OS 홈(분류하기)으로 이동">
-      <span class="ob-ticker">Σ</span>
-      <span>SIGMA OS</span>
-      <span class="ob-badge" id="connection-badge">LOADING</span>
+    <div class="tl-brand-wrap">
+      <div class="ob-nav__mark" id="brand-home" title="TRUTH OS 홈(분류하기)으로 이동" data-pulse-color="violet">
+        <span class="tl-brand-nodes"><span></span><span></span><span></span></span>
+        <span>TRUTH OS</span>
+        <span class="ob-badge" id="connection-badge">LOADING</span>
+      </div>
+      <a class="tl-switch-link" href="https://exon6.github.io/truthline/" target="_blank" rel="noopener" title="TRUTHLINE 리서치 보드로 이동" data-pulse-color="violet">TRUTHLINE ↗</a>
     </div>
 
     <nav class="ob-nav__links" aria-label="주요 화면 전환 (데스크톱)">
-      <button class="ob-nav__link is-active" data-tab="triage" id="tab-btn-triage">01 // 분류하기 · 홈</button>
-      <button class="ob-nav__link" data-tab="thoughts" id="tab-btn-thoughts">02 // 생각 · 참고 · 영구노트</button>
-      <button class="ob-nav__link" data-tab="investing" id="tab-btn-investing">03 // 투자 &amp; LLM 위키</button>
-      <button class="ob-nav__link" data-tab="explorer" id="tab-btn-explorer">04 // 전체 볼트 탐색기</button>
+      <button class="ob-nav__link is-active" data-tab="triage" id="tab-btn-triage" data-pulse-color="violet">01 · 분류하기 · 홈</button>
+      <button class="ob-nav__link" data-tab="thoughts" id="tab-btn-thoughts" data-pulse-color="violet">02 · 생각 · 참고 · 영구노트</button>
+      <button class="ob-nav__link" data-tab="investing" id="tab-btn-investing" data-pulse-color="violet">03 · 투자 &amp; LLM 위키</button>
+      <button class="ob-nav__link" data-tab="explorer" id="tab-btn-explorer" data-pulse-color="violet">04 · 전체 볼트 탐색기</button>
     </nav>
 
     <div class="ob-nav__actions">
-      <button class="ob-btn ob-btn--sm" id="btn-open-auth" title="비공개 GitHub 볼트 토큰 연결 및 보안 설정">AUTH 🔒</button>
-      <button class="ob-btn ob-btn--sm" id="btn-open-search" title="볼트 전체 검색 (Ctrl+K)">SEARCH</button>
+      <button class="ob-btn ob-btn--sm" id="btn-open-auth" title="비공개 GitHub 볼트 토큰 연결 및 보안 설정" data-pulse-color="violet">AUTH 🔒</button>
+      <button class="ob-btn ob-btn--sm" id="btn-open-search" title="볼트 전체 검색 (Ctrl+K)" data-pulse-color="violet">SEARCH</button>
       <button class="ob-btn ob-btn--sm" id="btn-market-toggle" title="등락 색상 기준 전환 (US: 초록 상승 / KR: 빨강 상승)">US ▲</button>
-      <button class="ob-btn ob-btn--sm" id="btn-sync-now" title="볼트 최신 데이터 새로고침">SYNC ↗</button>
-      <button class="ob-btn ob-btn--sm" id="btn-theme-toggle" title="화이트 모드 / 다크 모드 테마 전환">THEME</button>
+      <button class="ob-btn ob-btn--sm" id="btn-sync-now" title="볼트 최신 데이터 새로고침" data-pulse-color="emerald">SYNC ↗</button>
+
+      <div class="seg-group" title="보드 유리 투명도 (투명 / 표준 / 불투명)">
+        <button class="seg-btn active" type="button" data-set-glass="translucent">투명</button>
+        <button class="seg-btn" type="button" data-set-glass="standard">표준</button>
+        <button class="seg-btn" type="button" data-set-glass="opaque">불투명</button>
+      </div>
+
+      <div class="seg-group" title="테마 전환 (다크 100K 성운 / 화이트 등고선·오로라)">
+        <button class="seg-btn active" type="button" data-set-theme="dark" data-pulse-color="violet">다크</button>
+        <button class="seg-btn" type="button" data-set-theme="light" data-pulse-color="violet">화이트</button>
+      </div>
     </div>
   </header>
 
   <main class="workspace">
-    <h1 class="sr-only" style="position:absolute;left:-9999px;">SIGMA OS ORDERBLOCK FINANCE VAULT &amp; INBOX TERMINAL</h1>
+    <h1 class="sr-only" style="position:absolute;left:-9999px;">TRUTH OS — PERSONAL RESEARCH &amp; VAULT SHELL</h1>
     <div id="stats-container" class="ob-statrow"></div>
     <div id="view-container"></div>
   </main>
@@ -63,8 +76,8 @@
 
   <footer class="ob-footer">
     <div class="ob-footer__base">
-      <div><strong>SIGMA OS // ORDERBLOCK FINANCE TERMINAL</strong> — RAW STRUCTURE. DEEP WATER. CLEAR SIGNALS.</div>
-      <div id="footer-meta">VAULT: EXON6/OBSIDIAN-VAULT · PRIVATE API DIRECT · ZERO RADIUS</div>
+      <div><strong style="color:var(--ink-1); letter-spacing:0.08em;">TRUTH OS</strong> · Set the Line. — Signed by JM</div>
+      <div id="footer-meta">VAULT: EXON6/OBSIDIAN-VAULT · DARK 100K NEBULA FLUX · LIGHT CONTOUR+AURORA</div>
     </div>
   </footer>
 
@@ -72,7 +85,7 @@
   <div class="modal-backdrop" id="search-modal">
     <div class="modal">
       <div class="modal-header">
-        <span>SEARCH // 볼트 전체 검색</span>
+        <span>TRUTH OS SEARCH // 볼트 전체 검색</span>
         <button class="ob-btn ob-btn--xs" id="btn-close-search">CLOSE [ESC]</button>
       </div>
       <div class="modal-body">
@@ -86,7 +99,7 @@
   <div class="modal-backdrop" id="auth-modal">
     <div class="modal">
       <div class="modal-header">
-        <span>AUTH // 비공개 GITHUB 볼트 연결</span>
+        <span>TRUTH OS AUTH // 비공개 GITHUB 볼트 연결</span>
         <button class="ob-btn ob-btn--xs" id="btn-close-auth">CLOSE [✕]</button>
       </div>
       <div class="modal-body" id="auth-modal-body"></div>
