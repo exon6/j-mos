@@ -1,0 +1,743 @@
+/* ==========================================================================
+ * SIGMA OS × TRUTHLINE v15.12 Integrated Design System
+ * - Dark Default: 100K Nebula Flux WebGL visible behind translucent smoked glass
+ * - White Mode: Zero-Particle 18 Contour Lines + Silk Aurora behind frosted paper
+ * - Deep Jewel High-Contrast Callouts, Tags & Long-Form Obsidian Markdown Typography
+ * - Clean 1px borders everywhere (Zero thick left vertical accent bars)
+ * ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  --font-sans: 'Pretendard Variable', 'Pretendard', 'Work Sans', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+  --font-display: 'Pretendard Variable', 'Pretendard', 'Archivo Black', -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --sigma-brand: #7C3AED;
+  --sigma-brand-soft: #8B5CF6;
+  --sigma-brand-bright: #C4B5FD;
+  --sigma-brand-glow: rgba(124, 58, 237, 0.34);
+
+  /* Dark Translucent Smoked Glass */
+  --sigma-bg: #060711;
+  --sigma-glass-surface: rgba(11, 13, 24, 0.44);
+  --sigma-glass-card: rgba(13, 15, 28, 0.48);
+  --sigma-glass-elevated: rgba(14, 16, 30, 0.80);
+  --sigma-glass-hover: rgba(26, 28, 52, 0.64);
+  --sigma-blur: 14px;
+
+  --sigma-border: rgba(167, 139, 250, 0.18);
+  --sigma-border-strong: rgba(167, 139, 250, 0.38);
+  --sigma-divider: rgba(255, 255, 255, 0.09);
+
+  --sigma-ink-1: #F8FAFC;
+  --sigma-ink-2: #CBD5E1;
+  --sigma-ink-3: #94A3B8;
+
+  /* Deep Jewel 4-Color Palette (Identical to TRUTHLINE v15.12) */
+  --jewel-emerald-bg: rgba(6, 78, 59, 0.54);
+  --jewel-emerald-bd: rgba(52, 211, 153, 0.50);
+  --jewel-emerald-tx: #6EE7B7;
+
+  --jewel-violet-bg: rgba(59, 7, 100, 0.54);
+  --jewel-violet-bd: rgba(167, 139, 250, 0.50);
+  --jewel-violet-tx: #DDD6FE;
+
+  --jewel-amber-bg: rgba(113, 63, 18, 0.54);
+  --jewel-amber-bd: rgba(251, 191, 36, 0.50);
+  --jewel-amber-tx: #FDE68A;
+
+  --jewel-crimson-bg: rgba(127, 29, 29, 0.56);
+  --jewel-crimson-bd: rgba(248, 113, 113, 0.52);
+  --jewel-crimson-tx: #FCA5A5;
+
+  /* Map Existing Sigma OS ORDERBLOCK CSS Variables -> v15.12 Translucent Glass */
+  --page-bg: transparent;
+  --canvas: var(--sigma-glass-surface);
+  --surface: var(--sigma-glass-card);
+  --field: rgba(10, 12, 24, 0.58);
+  --deep: var(--sigma-glass-hover);
+  --row-alt: rgba(167, 139, 250, 0.045);
+  --inverse: var(--sigma-glass-elevated);
+  --on-inverse: var(--sigma-ink-1);
+  --ink: var(--sigma-ink-1);
+  --body: var(--sigma-ink-2);
+  --muted: var(--sigma-ink-3);
+  --frame: var(--sigma-border);
+  --hairline: var(--sigma-divider);
+  --card-head-bg: rgba(18, 20, 38, 0.52);
+  --card-head-ink: var(--sigma-ink-1);
+  --card-head-accent: var(--sigma-brand-soft);
+  --elevated-head-bg: var(--jewel-violet-bg);
+  --elevated-head-ink: var(--jewel-violet-tx);
+  --elevated-head-accent: var(--sigma-brand-bright);
+  --table-head-bg: rgba(18, 20, 38, 0.56);
+  --table-head-ink: var(--sigma-ink-2);
+  --primary-bg: var(--sigma-brand);
+  --primary-ink: #FFFFFF;
+  --primary-border: var(--sigma-border-strong);
+  --primary-hover-bg: var(--sigma-brand-soft);
+  --primary-hover-ink: #FFFFFF;
+  --chip-bg: var(--sigma-glass-card);
+  --chip-active-bg: var(--sigma-brand);
+  --chip-active-ink: #FFFFFF;
+  --wikilink-bg: var(--jewel-violet-bg);
+  --wikilink-border: var(--jewel-violet-bd);
+  --h2-bg: var(--sigma-glass-card);
+  --h2-accent: var(--sigma-brand-soft);
+  --accent-ink: var(--sigma-brand-bright);
+  --phosphor: var(--sigma-brand-bright);
+  --link: var(--sigma-brand-bright);
+
+  --block-aqua: rgba(14, 116, 144, 0.34);
+  --block-lavender: var(--jewel-violet-bg);
+  --block-mist: var(--sigma-glass-card);
+  --block-mint: var(--jewel-emerald-bg);
+  --block-rose: var(--jewel-crimson-bg);
+  --block-peach: var(--jewel-amber-bg);
+  --block-kelp: var(--sigma-glass-card);
+  --on-block: var(--sigma-ink-1);
+  --block-muted: var(--sigma-ink-2);
+  --block-hairline: var(--sigma-border);
+  --block-field: var(--field);
+  --on-block-kelp: var(--sigma-ink-1);
+  --block-kelp-muted: var(--sigma-ink-3);
+  --block-kelp-surface: var(--sigma-glass-card);
+  --block-kelp-hairline: var(--sigma-border);
+
+  --us-up: #34D399;
+  --us-down: #F87171;
+  --kr-up: #F87171;
+  --kr-down: #60A5FA;
+  --up: var(--us-up);
+  --down: var(--us-down);
+  --success: #34D399;
+  --error: #F87171;
+  --warning: #FBBF24;
+  --info: #60A5FA;
+  --ai: #C4B5FD;
+}
+
+[data-theme="dark"][data-glass="standard"] {
+  --sigma-glass-surface: rgba(10, 12, 22, 0.76);
+  --sigma-glass-card: rgba(12, 14, 26, 0.82);
+  --sigma-glass-elevated: rgba(14, 16, 30, 0.92);
+  --field: rgba(10, 12, 24, 0.84);
+}
+
+/* White Mode (Translucent Frosted Paper + Contour Lines & Silk Aurora visible underneath) */
+[data-theme="light"] {
+  --sigma-bg: #F7F8FC;
+  --sigma-glass-surface: rgba(255, 255, 255, 0.48);
+  --sigma-glass-card: rgba(255, 255, 255, 0.54);
+  --sigma-glass-elevated: rgba(255, 255, 255, 0.88);
+  --sigma-glass-hover: rgba(255, 255, 255, 0.78);
+  --sigma-blur: 12px;
+
+  --sigma-border: rgba(76, 29, 149, 0.15);
+  --sigma-border-strong: rgba(109, 40, 217, 0.36);
+  --sigma-divider: rgba(15, 23, 42, 0.09);
+
+  --sigma-ink-1: #0F172A;
+  --sigma-ink-2: #334155;
+  --sigma-ink-3: #64748B;
+
+  /* Deep Jewel Signals (Light — rich dark tones) */
+  --jewel-emerald-bg: rgba(6, 78, 59, 0.12);
+  --jewel-emerald-bd: rgba(6, 95, 70, 0.36);
+  --jewel-emerald-tx: #065F46;
+
+  --jewel-violet-bg: rgba(76, 29, 149, 0.11);
+  --jewel-violet-bd: rgba(91, 33, 182, 0.34);
+  --jewel-violet-tx: #4C1D95;
+
+  --jewel-amber-bg: rgba(120, 53, 15, 0.12);
+  --jewel-amber-bd: rgba(146, 64, 14, 0.36);
+  --jewel-amber-tx: #92400E;
+
+  --jewel-crimson-bg: rgba(127, 29, 29, 0.12);
+  --jewel-crimson-bd: rgba(153, 27, 27, 0.38);
+  --jewel-crimson-tx: #991B1B;
+
+  --page-bg: transparent;
+  --canvas: var(--sigma-glass-surface);
+  --surface: var(--sigma-glass-card);
+  --field: rgba(255, 255, 255, 0.68);
+  --deep: var(--sigma-glass-hover);
+  --row-alt: rgba(76, 29, 149, 0.035);
+  --inverse: var(--sigma-glass-elevated);
+  --on-inverse: var(--sigma-ink-1);
+  --ink: var(--sigma-ink-1);
+  --body: var(--sigma-ink-2);
+  --muted: var(--sigma-ink-3);
+  --frame: var(--sigma-border);
+  --hairline: var(--sigma-divider);
+  --card-head-bg: rgba(255, 255, 255, 0.56);
+  --card-head-ink: var(--sigma-ink-1);
+  --card-head-accent: var(--sigma-brand);
+  --elevated-head-bg: var(--jewel-violet-bg);
+  --elevated-head-ink: var(--jewel-violet-tx);
+  --elevated-head-accent: var(--sigma-brand);
+  --table-head-bg: rgba(248, 250, 252, 0.64);
+  --table-head-ink: var(--sigma-ink-2);
+  --primary-bg: var(--sigma-brand);
+  --primary-ink: #FFFFFF;
+  --primary-border: var(--sigma-border-strong);
+  --primary-hover-bg: #6D28D9;
+  --primary-hover-ink: #FFFFFF;
+  --chip-bg: var(--sigma-glass-card);
+  --chip-active-bg: var(--sigma-brand);
+  --chip-active-ink: #FFFFFF;
+  --wikilink-bg: var(--jewel-violet-bg);
+  --wikilink-border: var(--jewel-violet-bd);
+  --h2-bg: var(--sigma-glass-card);
+  --h2-accent: var(--sigma-brand);
+  --accent-ink: #5B21B6;
+  --phosphor: #6D28D9;
+  --link: #5B21B6;
+
+  --block-aqua: rgba(14, 116, 144, 0.11);
+  --block-lavender: var(--jewel-violet-bg);
+  --block-mist: var(--sigma-glass-card);
+  --block-mint: var(--jewel-emerald-bg);
+  --block-rose: var(--jewel-crimson-bg);
+  --block-peach: var(--jewel-amber-bg);
+  --block-kelp: var(--sigma-glass-card);
+  --on-block: var(--sigma-ink-1);
+  --block-muted: var(--sigma-ink-2);
+  --block-hairline: var(--sigma-border);
+  --block-field: var(--field);
+  --on-block-kelp: var(--sigma-ink-1);
+  --block-kelp-muted: var(--sigma-ink-3);
+  --block-kelp-surface: var(--sigma-glass-card);
+  --block-kelp-hairline: var(--sigma-border);
+
+  --us-up: #047857;
+  --us-down: #B91C1C;
+  --kr-up: #B91C1C;
+  --kr-down: #1D4ED8;
+  --up: var(--us-up);
+  --down: var(--us-down);
+  --success: #047857;
+  --error: #B91C1C;
+  --warning: #92400E;
+  --info: #1D4ED8;
+  --ai: #5B21B6;
+}
+
+[data-theme="light"][data-glass="standard"] {
+  --sigma-glass-surface: rgba(255, 255, 255, 0.78);
+  --sigma-glass-card: rgba(255, 255, 255, 0.86);
+  --sigma-glass-elevated: rgba(255, 255, 255, 0.95);
+  --field: rgba(255, 255, 255, 0.90);
+}
+
+/* Preserve Market Color Direction Override */
+:root[data-market="kr"], [data-market="kr"] {
+  --up: var(--kr-up);
+  --down: var(--kr-down);
+  --buy: var(--kr-up);
+  --sell: var(--kr-down);
+  --chart-up: var(--kr-up);
+  --chart-down: var(--kr-down);
+}
+:root[data-market="us"], [data-market="us"] {
+  --up: var(--us-up);
+  --down: var(--us-down);
+  --buy: var(--us-up);
+  --sell: var(--us-down);
+  --chart-up: var(--us-up);
+  --chart-down: var(--us-down);
+}
+
+/* Base Canvas Layering */
+#tl-gl-canvas,
+#tl-white-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+}
+
+html, body {
+  background-color: var(--sigma-bg) !important;
+  background-image: none !important;
+  color: var(--sigma-ink-1);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body.sigma-v15-active > header,
+body.sigma-v15-active > main,
+body.sigma-v15-active > footer {
+  position: relative;
+  z-index: 2;
+}
+
+body.sigma-v15-active .modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1000 !important;
+  background: rgba(4, 5, 12, 0.56) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+body.sigma-v15-active .toast {
+  position: fixed !important;
+  z-index: 1100 !important;
+}
+
+body.sigma-v15-active .mobile-bottom-nav {
+  position: fixed !important;
+  z-index: 500 !important;
+}
+
+/* ==========================================================================
+ * Translucent Glass Shell Applied to Actual Sigma OS DOM Selectors
+ * ========================================================================== */
+body.sigma-v15-active .ob-nav {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40 !important;
+  background: var(--sigma-glass-surface) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 0 !important;
+  border-image: none !important;
+  border-bottom: 1px solid var(--sigma-border) !important;
+  box-shadow: none !important;
+}
+
+body.sigma-v15-active .ob-nav__mark .ob-ticker {
+  background: linear-gradient(135deg, #6D28D9, #7C3AED) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(196, 181, 253, 0.45) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 0 14px rgba(139, 92, 246, 0.42);
+}
+
+body.sigma-v15-active .ob-nav__link {
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--sigma-ink-3) !important;
+  font-family: var(--font-sans) !important;
+  font-weight: 600 !important;
+}
+body.sigma-v15-active .ob-nav__link:hover {
+  background: var(--sigma-glass-hover) !important;
+  color: var(--sigma-ink-1) !important;
+}
+body.sigma-v15-active .ob-nav__link.is-active {
+  background: var(--jewel-violet-bg) !important;
+  border-color: var(--jewel-violet-bd) !important;
+  color: var(--jewel-violet-tx) !important;
+}
+
+/* Glass Surfaces: Cards, Sidebar, Reader, Split Pane, Modals, Charts, Footer */
+body.sigma-v15-active .ob-stat,
+body.sigma-v15-active .ob-card,
+body.sigma-v15-active .ob-ai-panel,
+body.sigma-v15-active .ob-block,
+body.sigma-v15-active .sidebar,
+body.sigma-v15-active .note-reader,
+body.sigma-v15-active .split-pane-right,
+body.sigma-v15-active .ob-chart-stage,
+body.sigma-v15-active .ob-graph-box,
+body.sigma-v15-active .val-kpi-box,
+body.sigma-v15-active .val-pipeline-step,
+body.sigma-v15-active .ob-footer,
+body.sigma-v15-active .mobile-bottom-nav,
+body.sigma-v15-active .sigma-glass {
+  background: var(--sigma-glass-surface) !important;
+  backdrop-filter: blur(var(--sigma-blur));
+  -webkit-backdrop-filter: blur(var(--sigma-blur));
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+
+body.sigma-v15-active .ob-footer,
+body.sigma-v15-active .mobile-bottom-nav {
+  border-radius: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 0 !important;
+  color: var(--sigma-ink-2) !important;
+}
+
+body.sigma-v15-active .modal {
+  background: var(--sigma-glass-elevated) !important;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--sigma-border-strong) !important;
+  border-radius: 20px !important;
+  overflow: hidden;
+}
+body.sigma-v15-active .modal-backdrop {
+  background: rgba(4, 5, 12, 0.56) !important;
+  backdrop-filter: blur(6px);
+}
+body.sigma-v15-active .modal-header {
+  border-bottom: 1px solid var(--sigma-divider) !important;
+}
+
+body.sigma-v15-active .ob-card {
+  overflow: hidden;
+}
+body.sigma-v15-active .ob-card__head,
+body.sigma-v15-active .ob-card--elevated > .ob-card__head {
+  background: var(--sigma-glass-card) !important;
+  color: var(--sigma-ink-1) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--sigma-divider) !important;
+}
+
+/* Remove ALL thick left vertical accent bars (clean 1px borders only!) */
+body.sigma-v15-active .ob-stat,
+body.sigma-v15-active .ob-stat:nth-child(n),
+body.sigma-v15-active .ob-card__head,
+body.sigma-v15-active .ob-card--elevated > .ob-card__head,
+body.sigma-v15-active .folder-header,
+body.sigma-v15-active .file-item,
+body.sigma-v15-active .props-grid,
+body.sigma-v15-active .md-body h2,
+body.sigma-v15-active .md-body pre,
+body.sigma-v15-active .md-body blockquote,
+body.sigma-v15-active .callout,
+body.sigma-v15-active .ob-chart-readout,
+body.sigma-v15-active .ob-graph-toolbar,
+body.sigma-v15-active .val-pipeline-step {
+  border-left-width: 1px !important;
+}
+
+/* Top Stat Strip Jewel Accents (1px clean border) */
+body.sigma-v15-active .ob-stat:nth-child(1) { border-color: var(--jewel-violet-bd) !important; }
+body.sigma-v15-active .ob-stat:nth-child(2) { border-color: var(--jewel-emerald-bd) !important; }
+body.sigma-v15-active .ob-stat:nth-child(3) { border-color: var(--jewel-amber-bd) !important; }
+body.sigma-v15-active .ob-stat:nth-child(4) { border-color: var(--jewel-crimson-bd) !important; }
+body.sigma-v15-active .ob-stat:nth-child(5) { border-color: var(--sigma-border-strong) !important; }
+
+/* Buttons, Chips & Inputs */
+body.sigma-v15-active .ob-btn,
+body.sigma-v15-active .ob-chip {
+  background: var(--sigma-glass-card) !important;
+  color: var(--sigma-ink-1) !important;
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 999px !important;
+  font-family: var(--font-sans) !important;
+  font-weight: 600 !important;
+  transition: all 0.15s ease;
+}
+body.sigma-v15-active .ob-btn:hover,
+body.sigma-v15-active .ob-chip:hover {
+  background: var(--sigma-glass-hover) !important;
+  border-color: var(--sigma-border-strong) !important;
+}
+body.sigma-v15-active .ob-btn--primary,
+body.sigma-v15-active .ob-btn--ai,
+body.sigma-v15-active .ob-chip.is-active,
+body.sigma-v15-active .ob-chip[aria-pressed="true"] {
+  background: linear-gradient(135deg, #6D28D9, #7C3AED) !important;
+  border-color: rgba(196, 181, 253, 0.42) !important;
+  color: #FFFFFF !important;
+}
+
+body.sigma-v15-active .input,
+body.sigma-v15-active .select,
+body.sigma-v15-active .textarea {
+  background: var(--field) !important;
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 12px !important;
+  color: var(--sigma-ink-1) !important;
+}
+body.sigma-v15-active .input:focus,
+body.sigma-v15-active .select:focus,
+body.sigma-v15-active .textarea:focus {
+  border-color: var(--sigma-brand-soft) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22);
+}
+
+/* Vault Tree Sidebar Items */
+body.sigma-v15-active .folder-header {
+  background: var(--sigma-glass-card) !important;
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 10px !important;
+  color: var(--sigma-ink-1) !important;
+  font-family: var(--font-mono) !important;
+}
+body.sigma-v15-active .file-item {
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  margin-bottom: 2px;
+}
+body.sigma-v15-active .file-item:hover {
+  background: var(--sigma-glass-hover) !important;
+  border-color: var(--sigma-border) !important;
+}
+body.sigma-v15-active .file-item.active {
+  background: var(--jewel-violet-bg) !important;
+  border-color: var(--jewel-violet-bd) !important;
+  color: var(--jewel-violet-tx) !important;
+}
+
+/* ==========================================================================
+ * Long-Form Obsidian Markdown Reader Typography & Deep Jewel Callouts/Tags
+ * ========================================================================== */
+body.sigma-v15-active .props-grid {
+  background: var(--sigma-glass-card) !important;
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 12px !important;
+}
+body.sigma-v15-active .prop-chip {
+  background: var(--sigma-glass-surface) !important;
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 999px !important;
+  padding: 3px 10px !important;
+}
+
+body.sigma-v15-active .md-body,
+body.sigma-v15-active .sigma-markdown,
+body.sigma-v15-active .markdown-body {
+  color: var(--sigma-ink-1);
+  line-height: 1.78;
+  font-size: 15px;
+}
+body.sigma-v15-active .md-body h1 {
+  font-family: var(--font-sans) !important;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  text-transform: none;
+  border-bottom: 1px solid var(--sigma-divider) !important;
+  padding-bottom: 10px;
+}
+body.sigma-v15-active .md-body h2 {
+  font-family: var(--font-sans) !important;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  background: var(--sigma-glass-card) !important;
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 10px !important;
+  padding: 9px 14px !important;
+}
+body.sigma-v15-active .md-body h3 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--sigma-brand-soft);
+}
+body.sigma-v15-active .md-body code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--sigma-glass-card) !important;
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 6px;
+  color: var(--sigma-brand-bright);
+  padding: 2px 6px;
+}
+[data-theme="light"] body.sigma-v15-active .md-body code {
+  color: #5B21B6;
+}
+body.sigma-v15-active .md-body pre {
+  background: var(--sigma-glass-elevated) !important;
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 12px !important;
+  padding: 14px 16px !important;
+}
+body.sigma-v15-active .md-body pre code {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--sigma-ink-1) !important;
+}
+body.sigma-v15-active .md-body blockquote {
+  background: var(--sigma-glass-card) !important;
+  border: 1px solid var(--sigma-border) !important;
+  border-radius: 12px !important;
+  padding: 12px 16px !important;
+}
+
+body.sigma-v15-active .wikilink {
+  background: var(--jewel-violet-bg) !important;
+  color: var(--jewel-violet-tx) !important;
+  border: 1px solid var(--jewel-violet-bd) !important;
+  border-radius: 6px !important;
+  padding: 1px 7px !important;
+  font-weight: 600 !important;
+}
+body.sigma-v15-active .wikilink:hover {
+  background: var(--sigma-brand) !important;
+  color: #FFFFFF !important;
+  border-color: var(--sigma-brand-soft) !important;
+}
+
+/* Tables */
+body.sigma-v15-active table.ob-table {
+  background: var(--sigma-glass-card);
+  border: 1px solid var(--sigma-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+body.sigma-v15-active table.ob-table th {
+  background: var(--table-head-bg) !important;
+  color: var(--sigma-ink-3) !important;
+  border-bottom: 1px solid var(--sigma-border) !important;
+  font-family: var(--font-mono);
+}
+body.sigma-v15-active table.ob-table td {
+  border-bottom: 1px solid var(--sigma-divider) !important;
+}
+
+/* Deep Jewel 4-Color Obsidian Callouts (Zero Thick Left Bar) */
+body.sigma-v15-active .callout,
+body.sigma-v15-active .sigma-callout {
+  border-radius: 14px !important;
+  padding: 13px 16px !important;
+  margin: 16px 0 !important;
+  border: 1px solid var(--jewel-violet-bd) !important;
+  background: var(--jewel-violet-bg) !important;
+  color: var(--sigma-ink-1) !important;
+}
+body.sigma-v15-active .callout-title,
+body.sigma-v15-active .sigma-callout-title {
+  font-family: var(--font-sans) !important;
+  font-weight: 800 !important;
+  font-size: 13px !important;
+  color: var(--jewel-violet-tx) !important;
+  margin-bottom: 6px !important;
+}
+body.sigma-v15-active .callout-tip,
+body.sigma-v15-active .callout-success,
+body.sigma-v15-active .callout-check,
+body.sigma-v15-active .sigma-callout.emerald {
+  border-color: var(--jewel-emerald-bd) !important;
+  background: var(--jewel-emerald-bg) !important;
+}
+body.sigma-v15-active .callout-tip .callout-title,
+body.sigma-v15-active .callout-success .callout-title,
+body.sigma-v15-active .callout-check .callout-title,
+body.sigma-v15-active .sigma-callout.emerald .sigma-callout-title {
+  color: var(--jewel-emerald-tx) !important;
+}
+body.sigma-v15-active .callout-warning,
+body.sigma-v15-active .callout-caution,
+body.sigma-v15-active .callout-attention,
+body.sigma-v15-active .sigma-callout.amber {
+  border-color: var(--jewel-amber-bd) !important;
+  background: var(--jewel-amber-bg) !important;
+}
+body.sigma-v15-active .callout-warning .callout-title,
+body.sigma-v15-active .callout-caution .callout-title,
+body.sigma-v15-active .callout-attention .callout-title,
+body.sigma-v15-active .sigma-callout.amber .sigma-callout-title {
+  color: var(--jewel-amber-tx) !important;
+}
+body.sigma-v15-active .callout-danger,
+body.sigma-v15-active .callout-error,
+body.sigma-v15-active .callout-failure,
+body.sigma-v15-active .callout-bug,
+body.sigma-v15-active .sigma-callout.crimson {
+  border-color: var(--jewel-crimson-bd) !important;
+  background: var(--jewel-crimson-bg) !important;
+}
+body.sigma-v15-active .callout-danger .callout-title,
+body.sigma-v15-active .callout-error .callout-title,
+body.sigma-v15-active .callout-failure .callout-title,
+body.sigma-v15-active .callout-bug .callout-title,
+body.sigma-v15-active .sigma-callout.crimson .sigma-callout-title {
+  color: var(--jewel-crimson-tx) !important;
+}
+
+/* Deep Jewel Badges & Tag Pills */
+body.sigma-v15-active .ob-badge {
+  border-radius: 999px !important;
+  border: 1px solid var(--sigma-border) !important;
+  background: var(--sigma-glass-card) !important;
+  color: var(--sigma-ink-2) !important;
+}
+body.sigma-v15-active .ob-badge--up {
+  background: var(--jewel-emerald-bg) !important;
+  border-color: var(--jewel-emerald-bd) !important;
+  color: var(--jewel-emerald-tx) !important;
+}
+body.sigma-v15-active .ob-badge--down {
+  background: var(--jewel-crimson-bg) !important;
+  border-color: var(--jewel-crimson-bd) !important;
+  color: var(--jewel-crimson-tx) !important;
+}
+body.sigma-v15-active .ob-badge--warning,
+body.sigma-v15-active .ob-badge--yellow {
+  background: var(--jewel-amber-bg) !important;
+  border-color: var(--jewel-amber-bd) !important;
+  color: var(--jewel-amber-tx) !important;
+}
+body.sigma-v15-active .ob-badge--ai,
+body.sigma-v15-active .ob-badge--info {
+  background: var(--jewel-violet-bg) !important;
+  border-color: var(--jewel-violet-bd) !important;
+  color: var(--jewel-violet-tx) !important;
+}
+
+body.sigma-v15-active .toast {
+  background: var(--sigma-glass-elevated) !important;
+  backdrop-filter: blur(18px);
+  color: var(--sigma-ink-1) !important;
+  border: 1px solid var(--sigma-border-strong) !important;
+  border-radius: 12px !important;
+}
+
+/* ==========================================================================
+ * Non-Intrusive Collapsible Floating Mini Theme Dock (✦)
+ * ========================================================================== */
+#sigma-v15-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  background: var(--sigma-glass-elevated);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--sigma-border-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  font-family: var(--font-sans);
+}
+#sigma-v15-dock .dk-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--sigma-ink-1);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 5px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+#sigma-v15-dock .dk-btn:hover {
+  color: var(--sigma-ink-1);
+  background: var(--sigma-glass-hover);
+}
+#sigma-v15-dock .dk-btn.active {
+  background: var(--sigma-brand);
+  color: #FFFFFF;
+}
+#sigma-v15-dock.collapsed .dk-extra { display: none; }
+
+@media (max-width: 768px) {
+  #sigma-v15-dock {
+    bottom: 68px;
+    right: 10px;
+    max-width: calc(100vw - 20px);
+    overflow-x: auto;
+  }
+}

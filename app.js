@@ -2965,7 +2965,7 @@
 
   /* -------------------- Init -------------------- */
   function init() {
-    const savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || "light";
+    const savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || "dark";
     const savedMarket = localStorage.getItem(STORAGE_KEYS.market) || "us";
     document.documentElement.setAttribute("data-theme", savedTheme);
     document.documentElement.setAttribute("data-market", savedMarket);
