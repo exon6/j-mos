@@ -8,8 +8,9 @@
 (function () {
   'use strict';
 
-  const KEY = 'truth_os_v15_cfg';
-  const LEGACY_KEY = 'sigma_v15_cfg';
+  const KEY = 'truth_os_v16_cfg';
+  const LEGACY_KEY = 'truth_os_v15_cfg';
+  const OLDER_KEY = 'sigma_v15_cfg';
   const NATIVE_THEME_KEY = 'sigma_web_theme_v2';
   const VALID_GLASS = ['translucent', 'standard', 'opaque'];
   const FIXED_DENSITY = 100000;
@@ -17,10 +18,16 @@
 
   function loadCfg() {
     let raw = {};
+    let isMigratedV16 = false;
     try {
       const current = localStorage.getItem(KEY);
-      const legacy = localStorage.getItem(LEGACY_KEY);
-      raw = JSON.parse(current || legacy || '{}') || {};
+      if (current) {
+        raw = JSON.parse(current) || {};
+        isMigratedV16 = true;
+      } else {
+        const legacy = localStorage.getItem(LEGACY_KEY) || localStorage.getItem(OLDER_KEY);
+        raw = JSON.parse(legacy || '{}') || {};
+      }
     } catch (_) {
       raw = {};
     }
@@ -28,7 +35,8 @@
     const theme = (nativeTheme === 'dark' || nativeTheme === 'light')
       ? nativeTheme
       : (raw.theme === 'light' ? 'light' : 'dark');
-    const glass = VALID_GLASS.includes(raw.glass) ? raw.glass : 'translucent';
+    // Default glass for v15.13+ is 'standard'; honor saved glass once migrated to v16 key
+    const glass = (isMigratedV16 && VALID_GLASS.includes(raw.glass)) ? raw.glass : 'standard';
     const mode = (raw.mode === 'nebula' || raw.mode === 'wave' || raw.mode === 'orb') ? raw.mode : 'nebula';
     return {
       theme,
@@ -83,7 +91,7 @@
   }
 
   function apply() {
-    if (!VALID_GLASS.includes(cfg.glass)) cfg.glass = 'translucent';
+    if (!VALID_GLASS.includes(cfg.glass)) cfg.glass = 'standard';
     cfg.density = FIXED_DENSITY;
     cfg.motion = FIXED_MOTION;
 

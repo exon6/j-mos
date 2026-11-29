@@ -526,7 +526,7 @@
           .filter((n) => n.top_folder === "Clippings" && !n.has_source_backlink)
           .sort((a, b) => a.ctime.localeCompare(b.ctime));
         return renderBaseTable(
-          `INGEST QUEUE // 위키 반영 대기 클리핑 (${rows.length})`,
+          `INGEST QUEUE · 위키 반영 대기 클리핑 (${rows.length})`,
           ["CLIPPING FILE (CLIPPINGS/)", "SOURCE", "CAPTURED", "AGE"],
           rows.map((n) => [
             noteLinkHTML(n.path, n.name),
@@ -540,7 +540,7 @@
         (n) => n.top_folder === "0. Inbox" && !n.props.entity && n.props.done !== true
       );
       return renderBaseTable(
-        `INBOX // 수집함 미분류 메모 (${rows.length})`,
+        `INBOX · 수집함 미분류 메모 (${rows.length})`,
         ["NOTE", "ENTITY", "BOX", "CAPTURED"],
         rows.map((n) => [
           noteLinkHTML(n.path, n.name),
@@ -580,7 +580,7 @@
       }
       rows.sort((a, b) => b.mtime.localeCompare(a.mtime));
       return renderBaseTable(
-        `ZETTELKASTEN // ${viewName || "자료"} (${rows.length})`,
+        `ZETTELKASTEN · ${viewName || "자료"} (${rows.length})`,
         ["NOTE", "STAGE / KIND", "SUMMARY", "UPDATED"],
         rows.map((n) => [
           noteLinkHTML(n.path, n.name),
@@ -600,7 +600,7 @@
       } else if (viewName === "관심") rows = pool.filter((n) => n.props.position === "관심");
       rows.sort((a, b) => String(a.props.next_review || "").localeCompare(String(b.props.next_review || "")));
       return renderBaseTable(
-        `CORE HOLDINGS // 종목 · ${viewName || "전체"} (${rows.length})`,
+        `CORE HOLDINGS · 종목 · ${viewName || "전체"} (${rows.length})`,
         ["TICKER / NOTE", "SECTOR", "NEXT REVIEW", "KEY QUESTION", "THESIS"],
         rows.map((n) => {
           const tkr = String(n.props.ticker || n.name.split(" ")[0]);
@@ -626,7 +626,7 @@
       else rows = pool.filter((n) => n.props.done !== true);
       rows.sort((a, b) => String(a.props.do_date || "9999").localeCompare(String(b.props.do_date || "9999")));
       return renderBaseTable(
-        `TASKS // 할 일 · ${viewName || "ACTIVE"} (${rows.length})`,
+        `TASKS · 할 일 · ${viewName || "ACTIVE"} (${rows.length})`,
         ["DONE", "TASK", "TYPE", "DO DATE", "TIME", "BOX / PROJECT"],
         rows.map((n) => [
           `<input type="checkbox" class="task-toggle" data-path="${esc(n.path)}" ${n.props.done === true ? "checked" : ""} title="완료 상태 토글" />`,
@@ -650,13 +650,13 @@
       if (viewName === "매매 기록") {
         const trades = linked.filter((n) => n.props.kind === "매매일지");
         return renderBaseTable(
-          `TRADES // 연결된 매매 기록 (${trades.length})`,
+          `TRADES · 연결된 매매 기록 (${trades.length})`,
           ["DATE", "NOTE", "SIDE", "REASON"],
           trades.map((n) => [`<span class="ob-mono">${esc(n.props.trade_date || n.ctime)}</span>`, noteLinkHTML(n.path, n.name), esc(n.props.side || "−"), esc(n.props.reason || "−")])
         );
       }
       return renderBaseTable(
-        `BACKLINKS & CONTEXT // 연결된 자료 · 위키 (${linked.length})`,
+        `BACKLINKS & CONTEXT · 연결된 자료 · 위키 (${linked.length})`,
         ["NOTE", "FOLDER", "TYPE", "SUMMARY"],
         linked.slice(0, 25).map((n) => [
           noteLinkHTML(n.path, n.name),
@@ -667,7 +667,7 @@
       );
     }
 
-    return `<div class="callout"><div class="callout-title">DATABASE VIEW // ${esc(baseSpec)}</div></div>`;
+    return `<div class="callout"><div class="callout-title">DATABASE VIEW · ${esc(baseSpec)}</div></div>`;
   }
 
   function renderBaseTable(title, headers, rows, emptyMsg = "NO RECORDS IN THIS VIEW.") {
@@ -744,7 +744,7 @@
           const target = resolveNoteLink(spec);
           if (target) {
             out.push(`<div class="callout">
-              <div class="callout-title">EMBED // ${noteLinkHTML(target.path, target.name)}</div>
+              <div class="callout-title">EMBED · ${noteLinkHTML(target.path, target.name)}</div>
               <div style="font-size:13px;color:var(--muted);">${esc(target.props.summary || target.body.slice(0, 180))}</div>
             </div>`);
           }
@@ -881,27 +881,27 @@
 
     container.innerHTML = `
       <div class="ob-stat" data-jump-tab="explorer">
-        <span class="ob-stat__label"><span class="stat-en">VAULT NOTES // </span>전체 노트</span>
+        <span class="ob-stat__label"><span class="stat-en">VAULT NOTES · </span>전체 노트</span>
         <span class="ob-stat__value">${state.notes.length}</span>
         <span class="ob-stat__sub">10 FOLDERS · PRIVATE SYNC</span>
       </div>
       <div class="ob-stat" data-jump-tab="thoughts" data-thought-filter="all">
-        <span class="ob-stat__label"><span class="stat-en">ZETTELKASTEN // </span>생각·참고</span>
+        <span class="ob-stat__label"><span class="stat-en">ZETTELKASTEN · </span>생각·참고</span>
         <span class="ob-stat__value">${thoughts.length + refs.length}</span>
         <span class="ob-stat__sub">PERM ${permThoughts.length} · TEMP ${tempThoughts.length} · REF ${refs.length}</span>
       </div>
-      <div class="ob-stat" data-jump-tab="investing" data-inv-sub="stocks">
-        <span class="ob-stat__label"><span class="stat-en">CORE HOLDINGS // </span>보유종목</span>
+      <div class="ob-stat" data-jump-tab="investing" data-inv-sub="stocks" data-pulse-color="prism">
+        <span class="ob-stat__label"><span class="stat-en">CORE HOLDINGS · </span>보유종목</span>
         <span class="ob-stat__value">${stocks.length}</span>
         <span class="ob-stat__sub">NVDA·AVGO·MRVL·GOOGL·ANT·SPCX</span>
       </div>
       <div class="ob-stat" data-jump-tab="investing" data-inv-sub="wiki">
-        <span class="ob-stat__label"><span class="stat-en">LLM WIKI // </span>위키·콜</span>
+        <span class="ob-stat__label"><span class="stat-en">LLM WIKI · </span>위키·콜</span>
         <span class="ob-stat__value">${wikiCount}</span>
         <span class="ob-stat__sub">48 CALLS/EVENTS · 75 SEC FILINGS</span>
       </div>
       <div class="ob-stat" data-jump-tab="triage">
-        <span class="ob-stat__label"><span class="stat-en">ACTIVE TASKS // </span>할일·클립</span>
+        <span class="ob-stat__label"><span class="stat-en">ACTIVE TASKS · </span>할일·클립</span>
         <span class="ob-stat__value">${openTasks}</span>
         <span class="ob-stat__sub">INGEST PENDING: ${pendingClippings} CLIPS</span>
       </div>
@@ -914,7 +914,7 @@
     return `
       <div class="ob-card ob-card--elevated" style="max-width:620px;margin:32px auto;">
         <div class="ob-card__head">
-          <span>PRIVATE VAULT LOCK // 비공개 TRUTH OS 인증</span>
+          <span>PRIVATE VAULT LOCK · 비공개 TRUTH OS 인증</span>
           <span class="ob-badge ob-badge--yellow">ZERO DATA EXPOSED</span>
         </div>
         <div class="ob-card__body">
@@ -924,16 +924,16 @@
           </p>
           ${
             state.lastAuthError
-              ? `<div class="ob-block" style="padding:12px 14px;margin-bottom:16px;border:2px solid var(--ob-red,#d9383a);background:rgba(217,56,58,0.08);font-size:12.5px;">
+              ? `<div class="ob-block" style="padding:12px 14px;margin-bottom:16px;border:1px solid var(--sig-falsified-border, #dc2626);background:var(--sig-falsified-bg, rgba(217,56,58,0.08));border-radius:12px;font-size:12.5px;">
                   <strong>AUTH ERROR (${esc(state.repo)}):</strong><br/>${esc(state.lastAuthError)}
                 </div>`
               : ""
           }
           ${
             hasAnyEnc
-              ? `<div class="ob-block ob-tone-kelp" style="padding:18px;margin-bottom:20px;">
-                  <div style="font-family:var(--font-display);font-size:13px;text-transform:uppercase;margin-bottom:8px;">
-                    UNLOCK WITH PASSWORD // 간편 비밀번호로 즉시 입장 ${state.cloudVaultEnc ? "(모든 기기 클라우드 금고 활성)" : ""}
+              ? `<div class="ob-block ob-tone-kelp" style="padding:18px;margin-bottom:20px;border-radius:14px;">
+                  <div style="font-family:var(--font-sans);font-weight:700;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:8px;">
+                    UNLOCK WITH PASSWORD · 간편 비밀번호로 즉시 입장 ${state.cloudVaultEnc ? "(모든 기기 클라우드 금고 활성)" : ""}
                   </div>
                   <div class="form-row" style="margin-bottom:8px;">
                     <input type="password" id="unlock-pin-input" class="input" placeholder="설정한 간편 비밀번호 입력" style="flex:1;" />
@@ -946,9 +946,9 @@
                 </div>`
               : ""
           }
-          <div style="border-top:3px solid var(--frame);padding-top:16px;">
-            <div style="font-family:var(--font-display);font-size:13px;text-transform:uppercase;margin-bottom:8px;">
-              INITIAL SETUP // 최초 1회 GITHUB PAT 토큰 등록
+          <div style="border-top:1px solid var(--divider);padding-top:16px;">
+            <div style="font-family:var(--font-sans);font-weight:700;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:8px;">
+              INITIAL SETUP · 최초 1회 GITHUB PAT 토큰 등록
             </div>
             <input type="password" id="auth-pat-direct" class="input" placeholder="github_pat_... 또는 ghp_..." style="margin-bottom:10px;" />
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px;cursor:pointer;">
@@ -1035,7 +1035,7 @@
     return `
       <div class="ob-card" style="border-color:var(--down, #dc2626);margin-bottom:18px;">
         <div class="ob-card__head" style="background:rgba(220,38,38,0.08);">
-          <span>⚠ GOOGLE DRIVE SYNC CONFLICT (${state.conflicts.length}) // 동시 수정 충돌 감지</span>
+          <span>⚠ GOOGLE DRIVE SYNC CONFLICT (${state.conflicts.length}) · 동시 수정 충돌 감지</span>
           <span class="ob-badge ob-badge--down">ACTION REQUIRED</span>
         </div>
         <div class="ob-card__body">
@@ -1096,7 +1096,7 @@
     return `
       <div class="ob-card" style="margin-bottom:20px;">
         <div class="ob-card__head">
-          <span>RADAR // 복기 일정 · 위키 신선도 · Frontmatter 원클릭 분류</span>
+          <span>RADAR · 복기 일정 · 위키 신선도 · Frontmatter 원클릭 분류</span>
           <span class="ob-mono" style="font-size:11px;color:var(--muted);">SAFE WRITE: ${state.safeWriteMode ? "ON" : "OFF"}</span>
         </div>
         <div class="ob-card__body">
@@ -1197,7 +1197,7 @@
       detailHtml = `
         <div class="ob-card" style="margin-top:14px;">
           <div class="ob-card__head">
-            <span><span class="ob-ticker">${esc(b.ticker)}</span> TICKER HUB // 연결 노트 총 ${b.total}건</span>
+            <span><span class="ob-ticker">${esc(b.ticker)}</span> TICKER HUB · 연결 노트 총 ${b.total}건</span>
             <div style="display:flex;gap:6px;">
               ${b.stock_note ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(b.stock_note)}">투자 논리 →</button>` : ""}
               ${b.valuation_note ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(b.valuation_note)}">다모다란 밸류에이션 →</button>` : ""}
@@ -1217,7 +1217,7 @@
     } else if (state.hubTheme && state.themesIndex[state.hubTheme]) {
       const paths = state.themesIndex[state.hubTheme].filter((p) => state.byPath[p]);
       detailHtml = renderBaseTable(
-        `THEME HUB // ${state.hubTheme} (${paths.length})`,
+        `THEME HUB · ${state.hubTheme} (${paths.length})`,
         ["NOTE", "LAYER", "FOLDER", "UPDATED"],
         paths.map((p) => {
           const n = state.byPath[p];
@@ -1345,7 +1345,7 @@
     return `
       <details class="val-guide-details" ${openByDefault ? "open" : ""}>
         <summary>
-          <span>MODEL ARCHITECTURE // 다모다란 FCFF 가치평가 &amp; 마틴센 3시장 거시 모델 한눈에 보기</span>
+          <span>MODEL ARCHITECTURE · 다모다란 FCFF 가치평가 &amp; 마틴센 3시장 거시 모델 한눈에 보기</span>
           <span class="ob-mono" style="font-size:11px;color:var(--muted);">CLICK TO TOGGLE ▾</span>
         </summary>
         <div class="val-guide-body">
@@ -1354,32 +1354,32 @@
           </div>
           <div class="val-pipeline-grid">
             <div class="val-pipeline-step">
-              <div class="val-pipeline-step__num">STEP 01 // MACRO → WACC BRIDGE</div>
+              <div class="val-pipeline-step__num">STEP 01 · MACRO → WACC BRIDGE</div>
               <div class="val-pipeline-step__title">마틴센 3시장 거시 &amp; 자동 할인율</div>
               <div class="val-pipeline-step__desc">재화·신용·외환 3시장과 대침체 스트레스 점수(0~100)를 진단해 Rf(미10Y)와 스트레스 보정 ERP(+0~1%p)를 전 종목 할인율에 자동 연동합니다.</div>
             </div>
             <div class="val-pipeline-step">
-              <div class="val-pipeline-step__num">STEP 02 // ACCOUNTING CLEANUP</div>
+              <div class="val-pipeline-step__num">STEP 02 · ACCOUNTING CLEANUP</div>
               <div class="val-pipeline-step__title">R&amp;D 자산화 · SBC 엄격 반영</div>
               <div class="val-pipeline-step__desc">과거 4~5년 R&amp;D를 연구자산으로 자본화해 진짜 영업이익을 산출하고, 주식기반보상(SBC)은 비용에서 빼지 않고 주주 부담으로 그대로 유지합니다.</div>
             </div>
             <div class="val-pipeline-step">
-              <div class="val-pipeline-step__num">STEP 03 // COST OF CAPITAL</div>
+              <div class="val-pipeline-step__num">STEP 03 · COST OF CAPITAL</div>
               <div class="val-pipeline-step__title">상향식 베타 · 합성 신용등급 WACC</div>
               <div class="val-pipeline-step__desc">업종 무부채 베타 + 부채비율로 자기자본비용을, 이자보상배율(ICR) 합성 신용등급으로 타인자본비용을 계산해 6~10년 차 성숙기 WACC로 수렴시킵니다.</div>
             </div>
             <div class="val-pipeline-step">
-              <div class="val-pipeline-step__num">STEP 04 // 10Y FCFF &amp; TERMINAL</div>
+              <div class="val-pipeline-step__num">STEP 04 · 10Y FCFF &amp; TERMINAL</div>
               <div class="val-pipeline-step__title">10년 현금흐름 · 재투자 · 잔존가치</div>
               <div class="val-pipeline-step__desc">3P(가능·타당·개연) 스토리 가정으로 10년 세후영업이익에서 매출증가분÷자본효율(Sales/Cap) 재투자를 차감하고, 성숙기 ROIC 기반 영구가치를 합산합니다.</div>
             </div>
             <div class="val-pipeline-step">
-              <div class="val-pipeline-step__num">STEP 05 // EQUITY BRIDGE</div>
+              <div class="val-pipeline-step__num">STEP 05 · EQUITY BRIDGE</div>
               <div class="val-pipeline-step__title">현금 · 비영업자산 · 부채 브리지</div>
               <div class="val-pipeline-step__desc">영업가치(실패확률 반영) + 현금 + 비영업 지분투자(NVDA·GOOGL 등) − 총부채(리스 포함) − 스톡옵션을 보통주 수로 나눠 주당 내재가치를 도출합니다.</div>
             </div>
             <div class="val-pipeline-step">
-              <div class="val-pipeline-step__num">STEP 06 // MONTE CARLO 5,000x</div>
+              <div class="val-pipeline-step__num">STEP 06 · MONTE CARLO 5,000x</div>
               <div class="val-pipeline-step__title">확률 분포 &amp; 안전마진 시그널</div>
               <div class="val-pipeline-step__desc">성장률·마진·자본효율·베타를 5,000회 시뮬레이션해 P25~P75 분포와 저평가확률을 계산합니다. <strong>BUY:</strong> MOS ≥ +20% &amp; 저평가확률 ≥ 70%.</div>
             </div>
@@ -1431,7 +1431,7 @@
       ? `
         <div class="val-mos-chart">
           <div class="val-mos-chart__head">
-            <span>MARGIN OF SAFETY RANKING // 안전마진 순위 분포 차트 (0% 기준선 대비 저평가/고평가 폭)</span>
+            <span>MARGIN OF SAFETY RANKING · 안전마진 순위 분포 차트 (0% 기준선 대비 저평가/고평가 폭)</span>
             <span style="color:var(--muted);">좌측(-고평가) ◀ 0% ▶ 우측(+안전마진)</span>
           </div>
           ${rows
@@ -1501,7 +1501,7 @@
     return `
       <div class="ob-card ${compact ? "" : "ob-card--elevated"}" style="margin-bottom:20px;">
         <div class="ob-card__head">
-          <span>EQUITY &amp; MACRO DESK // 다모다란 가치평가 · 마틴센 3시장 거시 (${rows.length}종목 · BUY ${buyCount} · HOLD ${holdCount})</span>
+          <span>EQUITY &amp; MACRO DESK · 다모다란 가치평가 · 마틴센 3시장 거시 (${rows.length}종목 · BUY ${buyCount} · HOLD ${holdCount})</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${state.byPath[guideNotePath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(guideNotePath)}">모델 설명서 →</button>` : ""}
             ${macro ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(macro.path)}">거시 리포트 →</button>` : ""}
@@ -1679,7 +1679,7 @@
     return `
       <div class="ob-card ob-card--elevated">
         <div class="ob-card__head">
-          <span>ZETTELKASTEN // 생각 노트 · 영구 노트 · 참고 노트 (${filtered.length})</span>
+          <span>ZETTELKASTEN · 생각 노트 · 영구 노트 · 참고 노트 (${filtered.length})</span>
           <button class="ob-btn ob-btn--primary ob-btn--sm" id="btn-new-thought-jump" data-jump-tab="triage" data-focus-quick="true">NEW THOUGHT +</button>
         </div>
         <div class="ob-card__body">
@@ -1695,6 +1695,10 @@
         </div>
       </div>
     `;
+  }
+
+  function renderPrismStarSvg(size = 12) {
+    return `<svg class="sig-star-svg" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1.6 15.1,8.1 22.2,9 17,14 18.3,21.1 12,17.7 5.7,21.1 7,14 1.8,9 8.9,8.1" fill="none" stroke="url(#tl-lock-prism)" stroke-width="1.8" stroke-linejoin="round"/><polygon points="12,6.2 13.7,9.8 17.6,10.3 14.8,13 15.5,16.9 12,15 8.5,16.9 9.2,13 6.4,10.3 10.3,9.8" fill="url(#tl-lock-prism)"/></svg>`;
   }
 
   /* 4. Investing & LLM Wiki View */
@@ -1725,6 +1729,14 @@
         const callPath = (hubBucket.call_notes && hubBucket.call_notes[0]) || callSourceMap[ticker];
         const eventPath = (hubBucket.event_notes && hubBucket.event_notes[0]) || eventSourceMap[ticker];
         const valNote = hubBucket.valuation_note ? state.byPath[hubBucket.valuation_note] : null;
+        const posLabel = String(s.props.position || "HOLDING").trim();
+        const isCore = /보유|core|holding/i.test(posLabel);
+        const isWatch = /관심|watch|점검/i.test(posLabel);
+        const isSold = /매도|기각|exit/i.test(posLabel);
+        const sigCls = isSold ? "falsified" : isWatch ? "watch" : isCore ? "lock" : "cruise";
+        const pulseColor = isSold ? "crimson" : isWatch ? "amber" : isCore ? "prism" : "cyan";
+        const sigIconHtml = isCore ? renderPrismStarSvg(12) : isSold ? "✕" : isWatch ? "△" : "◎";
+
         const valMiniHtml = valNote && valNote.props
           ? (() => {
               const cur = Number(valNote.props.current_price) || 0;
@@ -1743,32 +1755,36 @@
             })()
           : "";
         return `
-          <div class="ob-card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
-            <div class="ob-card__head">
-              <div style="display:flex;align-items:center;gap:10px;">
-                <span class="ob-ticker" data-ticker="${esc(ticker)}">${esc(ticker)}</span>
-                <span>${esc(s.name)}</span>
-              </div>
-              <span class="ob-badge ob-badge--low">${esc(s.props.position || "HOLDING")}</span>
-            </div>
-            <div class="ob-card__body" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
-              <div>
-                ${valMiniHtml}
-                <div class="ob-mono" style="font-size:12px;color:var(--muted);margin-bottom:10px;">
-                  SECTOR: ${esc(s.props.sector || "−")} // NEXT REVIEW: <strong style="color:var(--ink);">${esc(s.props.next_review || "−")}</strong>
+          <article class="truth-thesis-card ${isCore ? "is-core" : ""}" data-pulse-color="${pulseColor}">
+            <div class="truth-thesis-tier1">
+              <div class="truth-thesis-title-wrap">
+                <span class="ob-ticker tl-logo-badge" data-ticker="${esc(ticker)}">${esc(ticker)}</span>
+                <div style="min-width:0;">
+                  <div class="truth-thesis-name" title="${esc(s.name)}">${esc(s.name)}</div>
+                  <div class="truth-thesis-sub">${esc(s.props.sector || "Core Research")} · Review ${esc(s.props.next_review || "—")}</div>
                 </div>
-                <div style="font-size:13.5px;margin-bottom:10px;color:var(--ink);"><strong>THESIS:</strong> ${esc(s.props.thesis || "−")}</div>
-                <div style="font-size:12.5px;color:var(--muted);margin-bottom:14px;"><strong>QUESTION:</strong> ${esc(s.props.question || "−")}</div>
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:12px;border-top:1px solid var(--hairline);">
-                <button class="ob-btn ob-btn--xs" data-note-path="${esc(s.path)}">THESIS NOTE →</button>
-                ${hubBucket.valuation_note && state.byPath[hubBucket.valuation_note] ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(hubBucket.valuation_note)}">DAMODARAN DCF</button>` : ""}
-                ${callPath && state.byPath[callPath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(callPath)}">EARNINGS SERIES</button>` : ""}
-                ${eventPath && state.byPath[eventPath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(eventPath)}">EVENT 5-BOX</button>` : ""}
-                ${wikiTarget ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(wikiTarget.path)}">WIKI ENTITY</button>` : ""}
+              <span class="sig-badge ${sigCls}">${sigIconHtml} ${esc(posLabel)}</span>
+            </div>
+
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+              ${valMiniHtml}
+              <div style="font-size:13px;line-height:1.58;color:var(--ink-1);">
+                <span class="ob-mono" style="font-size:10.5px;color:var(--brand-soft);letter-spacing:0.06em;margin-right:5px;">THESIS</span>${esc(s.props.thesis || "—")}
+              </div>
+              <div style="font-size:12.5px;line-height:1.55;color:var(--ink-3);">
+                <span class="ob-mono" style="font-size:10.5px;letter-spacing:0.06em;margin-right:5px;">QUESTION</span>${esc(s.props.question || "—")}
               </div>
             </div>
-          </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:11px;border-top:1px solid var(--divider);">
+              <button class="ob-btn ob-btn--xs" data-note-path="${esc(s.path)}" data-pulse-color="${pulseColor}">투자 논리 →</button>
+              ${hubBucket.valuation_note && state.byPath[hubBucket.valuation_note] ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(hubBucket.valuation_note)}">DCF 모델</button>` : ""}
+              ${callPath && state.byPath[callPath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(callPath)}">어닝콜</button>` : ""}
+              ${eventPath && state.byPath[eventPath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(eventPath)}">행사 5-Box</button>` : ""}
+              ${wikiTarget ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(wikiTarget.path)}">위키 엔티티</button>` : ""}
+            </div>
+          </article>
         `;
       })
       .join("");
@@ -1781,16 +1797,16 @@
       subContent = `
         ${renderValuationDeskPanel({ compact: false })}
         <div class="grid-2">
-          <div>${renderQuickPreviewPanel("10. Equity Desk/01_Macro_Desk/US_Macro_Pulse.md", "MARTHINSEN 3-SECTOR MACRO PULSE // 미국 거시경제 진단")}</div>
-          <div>${renderQuickPreviewPanel("10. Equity Desk/BOOK_REFERENCES.md", "THEORY & GLOSSARY // 다모다란 · 마틴센 번역서 레퍼런스")}</div>
+          <div>${renderQuickPreviewPanel("10. Equity Desk/01_Macro_Desk/US_Macro_Pulse.md", "MARTHINSEN 3-SECTOR MACRO PULSE · 미국 거시경제 진단")}</div>
+          <div>${renderQuickPreviewPanel("10. Equity Desk/BOOK_REFERENCES.md", "THEORY & GLOSSARY · 다모다란 · 마틴센 번역서 레퍼런스")}</div>
         </div>
       `;
     } else if (state.investingSubtab === "stocks") {
       subContent = `
         <div class="grid-3" style="margin-bottom:24px;">${stockCards}</div>
         <div class="grid-2">
-          <div>${renderQuickPreviewPanel("9. Wiki/매크로 스냅샷.md", "FRED MACRO SNAPSHOT // 거시 지표 및 점검 트리거")}</div>
-          <div>${renderQuickPreviewPanel("9. Wiki/AI 인프라 신용 점검.md", "AI INFRA CREDIT // 보증 · XPV · FCF 신용 점검")}</div>
+          <div>${renderQuickPreviewPanel("9. Wiki/매크로 스냅샷.md", "FRED MACRO SNAPSHOT · 거시 지표 및 점검 트리거")}</div>
+          <div>${renderQuickPreviewPanel("9. Wiki/AI 인프라 신용 점검.md", "AI INFRA CREDIT · 보증 · XPV · FCF 신용 점검")}</div>
         </div>
       `;
     } else if (state.investingSubtab === "hub") {
@@ -1839,7 +1855,10 @@
     return `
       <div class="ob-card ob-card--elevated">
         <div class="ob-card__head">
-          <span>TRUTH OS INVESTING &amp; LLM WIKI // 6종목 투자 터미널</span>
+          <div>
+            <div class="tl-ts-eyebrow" style="margin-bottom:3px;">INVESTING &amp; LLM WIKI · CORE 6 RESEARCH</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink-1);letter-spacing:-0.015em;">TRUTH OS 투자 리서치 &amp; LLM 위키</div>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="ob-btn ob-btn--xs" data-note-path="9. Wiki/overview.md">WIKI OVERVIEW</button>
             <button class="ob-btn ob-btn--xs" data-note-path="9. Wiki/index.md">WIKI INDEX</button>
@@ -1851,12 +1870,12 @@
         </div>
         <div class="ob-card__body">
           ${window.SIGMA_V2 ? window.SIGMA_V2.renderEarningsChartPanel() : ""}
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;">
-            <button class="ob-chip ${state.investingSubtab === "valuation" ? "is-active" : ""}" data-inv-sub="valuation">00 // 가치평가 · 거시 데스크 (${valRowsCount})</button>
-            <button class="ob-chip ${state.investingSubtab === "stocks" ? "is-active" : ""}" data-inv-sub="stocks">01 // 핵심 보유 6종목 &amp; 매크로·신용</button>
-            <button class="ob-chip ${state.investingSubtab === "calls" ? "is-active" : ""}" data-inv-sub="calls">02 // 어닝콜 46건 + 대형행사 2건 시계열</button>
-            <button class="ob-chip ${state.investingSubtab === "wiki" ? "is-active" : ""}" data-inv-sub="wiki">03 // LLM 위키 전체 탐색 (${wikiNotes.length})</button>
-            <button class="ob-chip ${state.investingSubtab === "hub" ? "is-active" : ""}" data-inv-sub="hub">04 // 티커 · 테마 허브 (${Object.keys(state.tickersIndex || {}).length})</button>
+          <div class="tl-subtab-bar" role="tablist" aria-label="투자 리서치 카테고리">
+            <button class="tl-subtab-pill ${state.investingSubtab === "valuation" ? "is-active" : ""}" data-inv-sub="valuation" data-pulse-color="violet">가치평가·거시 데스크 <span class="tl-subtab-cnt">${valRowsCount}</span></button>
+            <button class="tl-subtab-pill ${state.investingSubtab === "stocks" ? "is-active" : ""}" data-inv-sub="stocks" data-pulse-color="prism">핵심 보유 6종목 <span class="tl-subtab-cnt">${stocks.length}</span></button>
+            <button class="tl-subtab-pill ${state.investingSubtab === "calls" ? "is-active" : ""}" data-inv-sub="calls" data-pulse-color="cyan">어닝콜 시계열 <span class="tl-subtab-cnt">48</span></button>
+            <button class="tl-subtab-pill ${state.investingSubtab === "wiki" ? "is-active" : ""}" data-inv-sub="wiki" data-pulse-color="violet">LLM 위키 <span class="tl-subtab-cnt">${wikiNotes.length}</span></button>
+            <button class="tl-subtab-pill ${state.investingSubtab === "hub" ? "is-active" : ""}" data-inv-sub="hub" data-pulse-color="cyan">티커·테마 허브 <span class="tl-subtab-cnt">${Object.keys(state.tickersIndex || {}).length}</span></button>
           </div>
           ${subContent}
         </div>
@@ -1961,8 +1980,8 @@
         : "";
 
     const backlinksHtml = note.backlinks && note.backlinks.length
-      ? `<div style="margin-top:32px;padding-top:16px;border-top:3px solid var(--frame);">
-          <div class="label" style="margin-bottom:10px;color:var(--muted);">BACKLINKS // 이 노트를 인용한 연결 노트 (${note.backlinks.length})</div>
+      ? `<div style="margin-top:32px;padding-top:16px;border-top:1px solid var(--divider);">
+          <div class="label" style="margin-bottom:10px;color:var(--muted);">BACKLINKS · 이 노트를 인용한 연결 노트 (${note.backlinks.length})</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             ${note.backlinks
               .map((bp) => {
@@ -2014,10 +2033,10 @@
     return `
       <div class="explorer-layout ${splitActive ? "is-split" : ""}">
         <button class="ob-btn ob-btn--sm mobile-tree-toggle" id="btn-mobile-tree-toggle">
-          ${state.mobileTreeOpen ? "− CLOSE VAULT FOLDERS // 폴더 목록 닫기" : `+ OPEN VAULT FOLDERS // 폴더 목록 열기 (${state.notes.length})`}
+          ${state.mobileTreeOpen ? "− CLOSE VAULT FOLDERS · 폴더 목록 닫기" : `+ OPEN VAULT FOLDERS · 폴더 목록 열기 (${state.notes.length})`}
         </button>
         <aside class="sidebar ${state.mobileTreeOpen ? "mobile-open" : ""}" aria-label="볼트 폴더 트리">
-          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:3px solid var(--frame);margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--divider);margin-bottom:10px;">
             <span class="label">VAULT TREE</span>
             <button class="ob-btn ob-btn--xs" id="btn-back-history" ${state.historyStack.length ? "" : "disabled"}>← BACK</button>
           </div>
@@ -2028,11 +2047,11 @@
           <div class="note-top-meta">
             <div>
               <div class="note-path">${esc(note.path)}</div>
-              <h2 style="margin:6px 0 0;font-family:var(--font-display);font-size:22px;line-height:28px;color:var(--ink);">${esc(note.name)}</h2>
+              <h2 style="margin:6px 0 0;font-family:var(--font-sans);font-weight:800;font-size:22px;line-height:28px;color:var(--ink-1);">${esc(note.name)}</h2>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <button class="ob-btn ob-btn--xs ${splitActive ? "ob-btn--ai" : ""}" id="btn-toggle-split" title="좌측 원문/위키 + 우측 생각/종목 노트 동시 비교·편집">
-                ${splitActive ? "CLOSE SPLIT [✕]" : "◨ SPLIT PANE // 좌우 분할 비교·편집"}
+                ${splitActive ? "CLOSE SPLIT [✕]" : "◨ SPLIT PANE · 좌우 분할 비교·편집"}
               </button>
               ${renderAuthorBadge(note)}
               ${
@@ -2280,8 +2299,8 @@
     const autoLoginActive = Boolean(localStorage.getItem(STORAGE_KEYS.tokenPlain));
 
     body.innerHTML = `
-      <div class="ob-block ob-tone-kelp" style="padding:16px;margin-bottom:16px;">
-        <div class="label" style="margin-bottom:4px;">AUTO-LOGIN STATUS // 자동 로그인 상태</div>
+      <div class="ob-block ob-tone-kelp" style="padding:16px;margin-bottom:16px;border-radius:14px;">
+        <div class="label" style="margin-bottom:4px;">AUTO-LOGIN STATUS · 자동 로그인 상태</div>
         <div style="font-size:13px;">
           ${
             autoLoginActive
@@ -2292,15 +2311,15 @@
       </div>
       ${
         state.lastAuthError
-          ? `<div class="ob-block" style="padding:12px 14px;margin-bottom:14px;border:2px solid var(--ob-red,#d9383a);background:rgba(217,56,58,0.08);font-size:12.5px;">
+          ? `<div class="ob-block" style="padding:12px 14px;margin-bottom:14px;border:1px solid var(--sig-falsified-border, #dc2626);background:var(--sig-falsified-bg, rgba(217,56,58,0.08));border-radius:12px;font-size:12.5px;">
               <strong>최근 연결 오류 (${esc(state.repo)}):</strong><br/>${esc(state.lastAuthError)}
             </div>`
           : ""
       }
       ${
         hasAnyEnc
-          ? `<div style="margin-bottom:16px;padding:14px;background:var(--surface);border:3px solid var(--frame);">
-              <strong class="label" style="display:block;margin-bottom:8px;">UNLOCK WITH PASSWORD // 간편 비밀번호로 잠금 해제</strong>
+          ? `<div style="margin-bottom:16px;padding:14px;background:var(--glass-surface);border:1px solid var(--border);border-radius:14px;">
+              <strong class="label" style="display:block;margin-bottom:8px;">UNLOCK WITH PASSWORD · 간편 비밀번호로 잠금 해제</strong>
               <div class="form-row" style="margin-bottom:0;">
                 <input type="password" id="modal-unlock-pin" class="input" placeholder="간편 비밀번호 입력" style="flex:1;" />
                 <button class="ob-btn ob-btn--primary" id="btn-modal-unlock">UNLOCK →</button>
@@ -2317,7 +2336,7 @@
         <input type="password" id="modal-pat-input" class="input" value="${esc(state.token)}" placeholder="github_pat_... 또는 ghp_..." />
       </div>
       <div style="margin-bottom:12px;">
-        <label class="label" style="display:block;margin-bottom:4px;">FINE-GRAINED PAT EXPIRY // 토큰 만료일 알림 (선택, D-7 경고)</label>
+        <label class="label" style="display:block;margin-bottom:4px;">FINE-GRAINED PAT EXPIRY · 토큰 만료일 알림 (선택, D-7 경고)</label>
         <input type="date" id="modal-pat-expiry" class="input" value="${esc(state.patExpiry)}" />
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px;cursor:pointer;">
@@ -2329,7 +2348,7 @@
         <span><strong>Safe Write 모드 유지</strong> (집 PC Obsidian·Google Drive 충돌 방지를 위해 긴 본문 편집 전 확인)</span>
       </label>
       <div style="margin-bottom:16px;">
-        <label class="label" style="display:block;margin-bottom:4px;">OPTIONAL PASSWORD // AES-256-GCM 간편 비밀번호 (권장)</label>
+        <label class="label" style="display:block;margin-bottom:4px;">OPTIONAL PASSWORD · AES-256-GCM 간편 비밀번호 (권장)</label>
         <input type="password" id="modal-pin-input" class="input" placeholder="설정 시 토큰 암호화 보관 (만료 짧은 Fine-grained PAT 권장)" />
       </div>
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">

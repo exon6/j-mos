@@ -183,12 +183,18 @@
   }
 
   /* ========================================================================
-     1. 6-STOCK EARNINGS & CAPEX TIME-SERIES INTERACTIVE SVG CHART
+     1. 6-STOCK EARNINGS & CAPEX TIME-SERIES INTERACTIVE SVG CHART (TRUTHLINE Editorial)
      ======================================================================== */
   function renderEarningsChartPanel() {
     const cfg = EARNINGS_SERIES[v2State.chartTicker] || EARNINGS_SERIES.NVDA;
     const nQ = cfg.quarters.length;
     const selIdx = Math.min(Math.max(0, v2State.chartSelectedIdx), nQ - 1);
+    const isLight = isLightTheme();
+
+    // Parse title cleanly without legacy '//' slash syntax
+    const titleParts = String(cfg.title || "").split(/\s*\/\/\s*/);
+    const companyHeading = titleParts[0] || v2State.chartTicker;
+    const rangeSubtitle = titleParts[1] || "";
 
     // Compute min/max across all series
     let minVal = 0;
@@ -199,16 +205,16 @@
         if (v > maxVal) maxVal = v;
       }
     }
-    const padTop = maxVal * 0.12;
+    const padTop = maxVal * 0.14;
     const yMax = Math.ceil(maxVal + padTop);
     const yMin = minVal < 0 ? Math.floor(minVal * 1.2) : 0;
     const yRange = Math.max(1, yMax - yMin);
 
     const W = 860;
-    const H = 260;
-    const leftPad = 54;
-    const rightPad = 76;
-    const topPad = 20;
+    const H = 268;
+    const leftPad = 52;
+    const rightPad = 84;
+    const topPad = 22;
     const botPad = 36;
     const plotW = W - leftPad - rightPad;
     const plotH = H - topPad - botPad;
@@ -217,69 +223,107 @@
     const yOf = (v) => topPad + plotH - ((v - yMin) / yRange) * plotH;
     const yZero = yOf(0);
 
-    // Grid lines (4 horizontal ticks)
+    // SVG Defs: Soft top-to-bottom glass gradients for bars & selected violet-blue glow
+    const barSeries = cfg.series.filter((s) => s.type === "bar");
+    const lineSeries = cfg.series.filter((s) => s.type !== "bar");
+    const defsParts = [
+      `<filter id="tlBarGlow" x="-30%" y="-20%" width="160%" height="140%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`,
+      `<linearGradient id="tlSelBarGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.95"/><stop offset="55%" stop-color="#60A5FA" stop-opacity="0.72"/><stop offset="100%" stop-color="#3B82F6" stop-opacity="0.22"/></linearGradient>`,
+    ];
+    barSeries.forEach((s, bIdx) => {
+      const col = resolveSeriesColor(s.color);
+      defsParts.push(
+        `<linearGradient id="tlBarGrad_${bIdx}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${col}" stop-opacity="${isLight ? "0.72" : "0.78"}"/><stop offset="100%" stop-color="${col}" stop-opacity="${isLight ? "0.14" : "0.16"}"/></linearGradient>`
+      );
+    });
+
+    // Subtle dashed horizontal grid lines (rgba(255,255,255,0.06) dark)
+    const gridStroke = isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(255, 255, 255, 0.06)";
     const gridSvg = [];
     for (let t = 0; t <= 4; t++) {
       const val = yMin + (yRange * t) / 4;
       const y = yOf(val);
       gridSvg.push(
-        `<line x1="${leftPad}" y1="${y.toFixed(1)}" x2="${W - rightPad}" y2="${y.toFixed(1)}" stroke="var(--chart-grid)" stroke-width="1" />`,
-        `<text x="${leftPad - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--chart-axis)" font-family="var(--font-mono)" font-size="11">${val.toFixed(val < 10 && val !== 0 ? 1 : 0)}</text>`
+        `<line x1="${leftPad}" y1="${y.toFixed(1)}" x2="${W - rightPad}" y2="${y.toFixed(1)}" stroke="${gridStroke}" stroke-width="1" stroke-dasharray="3 4" />`,
+        `<text x="${leftPad - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--chart-axis)" font-family="var(--font-mono)" font-size="10.5">${val.toFixed(val < 10 && val !== 0 ? 1 : 0)}</text>`
       );
     }
     if (yMin < 0) {
       gridSvg.push(
-        `<line x1="${leftPad}" y1="${yZero.toFixed(1)}" x2="${W - rightPad}" y2="${yZero.toFixed(1)}" stroke="var(--frame)" stroke-width="1.5" stroke-dasharray="4 4" />`
+        `<line x1="${leftPad}" y1="${yZero.toFixed(1)}" x2="${W - rightPad}" y2="${yZero.toFixed(1)}" stroke="var(--border-strong)" stroke-width="1.2" stroke-dasharray="4 4" />`
       );
     }
 
     // Selected quarter vertical guide line
     const selX = xOf(selIdx);
     gridSvg.push(
-      `<line x1="${selX.toFixed(1)}" y1="${topPad}" x2="${selX.toFixed(1)}" y2="${topPad + plotH}" stroke="var(--frame)" stroke-width="1.5" stroke-dasharray="3 3" />`
+      `<line x1="${selX.toFixed(1)}" y1="${topPad}" x2="${selX.toFixed(1)}" y2="${topPad + plotH}" stroke="rgba(139, 92, 246, 0.45)" stroke-width="1.2" stroke-dasharray="3 4" />`
     );
 
-    // Bars & Lines
-    const barSeries = cfg.series.filter((s) => s.type === "bar");
-    const lineSeries = cfg.series.filter((s) => s.type !== "bar");
     const shapesSvg = [];
-
-    const barGroupWidth = Math.min(36, (plotW / Math.max(1, nQ)) * 0.55);
+    const barGroupWidth = Math.min(34, (plotW / Math.max(1, nQ)) * 0.54);
     const singleBarW = barSeries.length ? barGroupWidth / barSeries.length : 16;
 
+    // Top-rounded soft glass gradient bars (border-radius: 6px 6px 0 0)
     barSeries.forEach((s, bIdx) => {
-      const col = resolveSeriesColor(s.color);
       s.values.forEach((v, i) => {
-        const cx = xOf(i) - barGroupWidth / 2 + bIdx * singleBarW;
+        const x = xOf(i) - barGroupWidth / 2 + bIdx * singleBarW;
+        const w = Math.max(6, singleBarW - 2);
         const yTop = v >= 0 ? yOf(v) : yZero;
         const yBot = v >= 0 ? yZero : yOf(v);
-        const bh = Math.max(2, yBot - yTop);
+        const bh = Math.max(3, yBot - yTop);
+        const r = Math.min(6, w / 2, bh / 2);
         const isSel = i === selIdx;
+        const pathD = v >= 0
+          ? `M${x.toFixed(1)},${(yTop + r).toFixed(1)} Q${x.toFixed(1)},${yTop.toFixed(1)} ${(x + r).toFixed(1)},${yTop.toFixed(1)} L${(x + w - r).toFixed(1)},${yTop.toFixed(1)} Q${(x + w).toFixed(1)},${yTop.toFixed(1)} ${(x + w).toFixed(1)},${(yTop + r).toFixed(1)} L${(x + w).toFixed(1)},${yBot.toFixed(1)} L${x.toFixed(1)},${yBot.toFixed(1)} Z`
+          : `M${x.toFixed(1)},${yTop.toFixed(1)} L${(x + w).toFixed(1)},${yTop.toFixed(1)} L${(x + w).toFixed(1)},${(yBot - r).toFixed(1)} Q${(x + w).toFixed(1)},${yBot.toFixed(1)} ${(x + w - r).toFixed(1)},${yBot.toFixed(1)} L${(x + r).toFixed(1)},${yBot.toFixed(1)} Q${x.toFixed(1)},${yBot.toFixed(1)} ${x.toFixed(1)},${(yBot - r).toFixed(1)} Z`;
+        const fillUrl = isSel ? "url(#tlSelBarGrad)" : `url(#tlBarGrad_${bIdx})`;
+        const strokeAttr = isSel ? `stroke="#C4B5FD" stroke-width="1"` : `stroke="none"`;
+        const filterAttr = isSel ? `filter="url(#tlBarGlow)"` : "";
         shapesSvg.push(
-          `<rect class="ob-chart-point" data-chart-idx="${i}" x="${cx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${Math.max(4, singleBarW - 2).toFixed(1)}" height="${bh.toFixed(1)}" fill="${col}" opacity="${isSel ? "1" : "0.82"}" stroke="${isSel ? "var(--frame)" : "none"}" stroke-width="${isSel ? "2" : "0"}" />`
+          `<path class="ob-chart-point" data-chart-idx="${i}" d="${pathD}" fill="${fillUrl}" ${strokeAttr} ${filterAttr} style="cursor:pointer;" />`
         );
       });
     });
 
+    // Smooth round line curves + circular nodes + endpoint glow halo + rounded deep-jewel right pills
+    const pillPositions = [];
     lineSeries.forEach((s) => {
       const col = resolveSeriesColor(s.color);
       const pts = s.values.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
-      shapesSvg.push(`<polyline fill="none" stroke="${col}" stroke-width="3" points="${pts}" />`);
+      shapesSvg.push(
+        `<polyline fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />`
+      );
       s.values.forEach((v, i) => {
         const cx = xOf(i);
         const cy = yOf(v);
         const isSel = i === selIdx;
+        const isLast = i === s.values.length - 1;
+        if (isSel || isLast) {
+          shapesSvg.push(
+            `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? 10 : 8}" fill="${col}" fill-opacity="${isSel ? "0.28" : "0.22"}" pointer-events="none" />`
+          );
+        }
         shapesSvg.push(
-          `<rect class="ob-chart-point" data-chart-idx="${i}" x="${(cx - (isSel ? 6 : 4)).toFixed(1)}" y="${(cy - (isSel ? 6 : 4)).toFixed(1)}" width="${isSel ? 12 : 8}" height="${isSel ? 12 : 8}" fill="${isSel ? "var(--ink)" : col}" stroke="var(--canvas)" stroke-width="2" />`
+          `<circle class="ob-chart-point" data-chart-idx="${i}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? 5.2 : 3.6}" fill="${isSel ? "#FFFFFF" : col}" stroke="${col}" stroke-width="${isSel ? 2.2 : 1.5}" style="cursor:pointer;" />`
         );
       });
-      // Right-axis ORDERBLOCK current value tag for primary line
+
+      // Avoid pill overlap on right axis
       const lastVal = s.values[s.values.length - 1];
-      const lastY = yOf(lastVal);
-      const tagInk = isLightTheme() ? "#ffffff" : "#011d1c";
+      let pillY = yOf(lastVal);
+      for (const prevY of pillPositions) {
+        if (Math.abs(pillY - prevY) < 24) pillY = prevY + 24;
+      }
+      pillY = Math.max(topPad + 11, Math.min(topPad + plotH - 11, pillY));
+      pillPositions.push(pillY);
+
+      const pillBg = isLight ? "rgba(255, 255, 255, 0.88)" : "rgba(15, 17, 34, 0.84)";
+      const pillW = rightPad - 10;
+      const pillX = W - rightPad + 8;
       shapesSvg.push(
-        `<rect x="${W - rightPad + 6}" y="${(lastY - 10).toFixed(1)}" width="${rightPad - 10}" height="20" fill="${col}" />`,
-        `<text x="${W - rightPad + 11}" y="${(lastY + 4).toFixed(1)}" fill="${tagInk}" font-family="var(--font-mono)" font-size="11" font-weight="700">${lastVal}${cfg.unit}</text>`
+        `<rect x="${pillX}" y="${(pillY - 11).toFixed(1)}" width="${pillW}" height="22" rx="11" ry="11" fill="${pillBg}" stroke="${col}" stroke-opacity="0.72" stroke-width="1" />`,
+        `<text x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 4).toFixed(1)}" text-anchor="middle" fill="${col}" font-family="var(--font-mono)" font-size="11" font-weight="800">${lastVal}${cfg.unit}</text>`
       );
     });
 
@@ -287,7 +331,7 @@
     const xLabelsSvg = cfg.quarters.map((q, i) => {
       const x = xOf(i);
       const isSel = i === selIdx;
-      return `<text class="ob-chart-point" data-chart-idx="${i}" x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="${isSel ? "var(--accent-ink)" : "var(--chart-axis)"}" font-family="var(--font-mono)" font-size="11" font-weight="${isSel ? "700" : "400"}">${esc(q)}</text>`;
+      return `<text class="ob-chart-point" data-chart-idx="${i}" x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="${isSel ? "var(--brand-bright)" : "var(--chart-axis)"}" font-family="var(--font-mono)" font-size="10.5" font-weight="${isSel ? "800" : "500"}" style="cursor:pointer;">${esc(q)}</text>`;
     });
 
     const legendHtml = cfg.series
@@ -297,58 +341,73 @@
       )
       .join("");
 
-    const selValuesHtml = cfg.series
-      .map((s) => `<span>${esc(s.name.split(" (")[0])}: <strong style="color:${resolveSeriesColor(s.color)};">${s.values[selIdx]}${cfg.unit}</strong></span>`)
-      .join(" · ");
+    const kpiItemsHtml = cfg.series
+      .map(
+        (s) =>
+          `<span class="tl-insight-kpi"><span>${esc(s.name.split(" (")[0])}</span><strong style="color:${resolveSeriesColor(s.color)};">${s.values[selIdx]}${cfg.unit}</strong></span>`
+      )
+      .join("");
 
     return `
-      <div class="ob-card" style="margin-bottom:24px;">
-        <div class="ob-card__head">
-          <span>TIME-SERIES TERMINAL // 6종목 어닝콜 매출 · 마진 · CapEx 시계열 차트</span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <section class="tl-ts-panel">
+        <div class="tl-ts-head">
+          <div>
+            <div class="tl-eyebrow">TIME-SERIES · 6 CORE HOLDINGS</div>
+            <h3 class="tl-ts-title">어닝콜 매출 · 마진 · CapEx 시계열</h3>
+          </div>
+          <div class="seg-group" role="tablist" aria-label="종목 시계열 선택">
             ${Object.keys(EARNINGS_SERIES)
               .map(
                 (tkr) =>
-                  `<button class="ob-chip ${v2State.chartTicker === tkr ? "is-active" : ""}" data-chart-ticker="${tkr}">${
+                  `<button class="seg-btn ${v2State.chartTicker === tkr ? "active" : ""}" type="button" data-chart-ticker="${tkr}" data-pulse-color="violet">${
                     tkr === "COMPARE" ? "6종목 AI 비교" : tkr
                   }</button>`
               )
               .join("")}
           </div>
         </div>
-        <div class="ob-card__body">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <strong class="label" style="color:var(--accent-ink);">${esc(cfg.title)}</strong>
-            <button class="ob-btn ob-btn--xs" data-note-path="${esc(cfg.sourcePath)}">OPEN WIKI SOURCE →</button>
+
+        <div class="tl-ts-subbar">
+          <div class="tl-ts-company">
+            <strong>${esc(companyHeading)}</strong>
+            ${rangeSubtitle ? `<span>${esc(rangeSubtitle)}</span>` : ""}
           </div>
-          <div class="ob-legend-row">${legendHtml}</div>
-          <div class="ob-chart-stage">
-            <svg class="ob-chart-svg" viewBox="0 0 ${W} ${H}" aria-label="${esc(cfg.title)}">
-              ${gridSvg.join("")}
-              ${shapesSvg.join("")}
-              ${xLabelsSvg.join("")}
-            </svg>
+          <button class="chip-btn" type="button" data-note-path="${esc(cfg.sourcePath)}" data-pulse-color="violet">OPEN WIKI SOURCE →</button>
+        </div>
+
+        <div class="ob-legend-row">${legendHtml}</div>
+
+        <div class="ob-chart-stage">
+          <svg class="ob-chart-svg" viewBox="0 0 ${W} ${H}" aria-label="${esc(cfg.title)}">
+            <defs>${defsParts.join("")}</defs>
+            ${gridSvg.join("")}
+            ${shapesSvg.join("")}
+            ${xLabelsSvg.join("")}
+          </svg>
+        </div>
+
+        <div class="tl-insight-card">
+          <div class="tl-insight-kpis">
+            <span class="sig-badge watch">${esc(cfg.quarters[selIdx])}</span>
+            ${kpiItemsHtml}
+            ${cfg.gpm && cfg.gpm[selIdx] ? `<span class="sig-badge cruise">MARGIN · ${esc(cfg.gpm[selIdx])}</span>` : ""}
           </div>
-          <div class="ob-chart-readout">
-            <div>
-              <span class="ob-badge ob-badge--yellow" style="margin-right:8px;">${esc(cfg.quarters[selIdx])}</span>
-              ${selValuesHtml}
-              ${cfg.gpm && cfg.gpm[selIdx] ? ` · <span class="ob-badge">MARGIN/METRIC: ${esc(cfg.gpm[selIdx])}</span>` : ""}
-            </div>
-            <div style="width:100%;margin-top:6px;color:var(--body);font-family:var(--font-sans);font-size:13px;">
-              <strong>SAY-DO &amp; KEY FACT:</strong> ${esc((cfg.notes && cfg.notes[selIdx]) || "")}
-            </div>
+          <div class="tl-insight-fact">
+            <strong>SAY-DO &amp; KEY FACT</strong>${esc((cfg.notes && cfg.notes[selIdx]) || "")}
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;">
+        </div>
+
+        <div class="tl-ts-quarters">
+          <div class="seg-group" aria-label="분기 선택">
             ${cfg.quarters
               .map(
                 (q, i) =>
-                  `<button class="ob-btn ob-btn--xs ${i === selIdx ? "ob-btn--primary" : ""}" data-chart-idx="${i}">${esc(q)}</button>`
+                  `<button class="seg-btn ${i === selIdx ? "active" : ""}" type="button" data-chart-idx="${i}">${esc(q)}</button>`
               )
               .join("")}
           </div>
         </div>
-      </div>
+      </section>
     `;
   }
 
@@ -361,7 +420,7 @@
       <div class="ob-graph-box">
         <div class="ob-graph-toolbar">
           <div>
-            <strong>GRAPH VIEW // 노트 연결 네트워크</strong>
+            <strong>GRAPH VIEW · 노트 연결 네트워크</strong>
             <span style="color:var(--muted);margin-left:8px;">(노드 클릭: 해당 노트로 이동 · 드래그: 위치 이동)</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -372,11 +431,11 @@
         </div>
         <canvas id="ob-note-graph-canvas" class="ob-graph-canvas" data-center-path="${esc(centerNote.path)}"></canvas>
         <div style="display:flex;flex-wrap:wrap;gap:12px;padding:8px 12px;border-top:1px solid var(--hairline);font-family:var(--font-mono);font-size:11px;color:var(--muted);">
-          <span><strong style="color:#fde9ff;">■</strong> 현재 노트</span>
-          <span><strong style="color:#f97316;">■</strong> 6종목 투자 논리</span>
-          <span><strong style="color:#c084fc;">■</strong> 생각·영구·참고 노트</span>
-          <span><strong style="color:#6b9cff;">■</strong> 위키 엔티티·개념·종합</span>
-          <span><strong style="color:#2dd4bf;">■</strong> 어닝콜·SEC·클리핑 출처</span>
+          <span><strong style="color:#C084FC;">●</strong> 현재 노트</span>
+          <span><strong style="color:#F97316;">●</strong> 6종목 투자 논리</span>
+          <span><strong style="color:#A78BFA;">●</strong> 생각·영구·참고 노트</span>
+          <span><strong style="color:#60A5FA;">●</strong> 위키 엔티티·개념·종합</span>
+          <span><strong style="color:#34D399;">●</strong> 어닝콜·SEC·클리핑 출처</span>
         </div>
       </div>
     `;
@@ -608,20 +667,28 @@
         ctx.stroke();
       });
 
-      // Nodes (ORDERBLOCK 0px square nodes!)
+      // Nodes (TRUTHLINE smooth glowing circular nodes)
       nodes.forEach((n) => {
-        const sz = n.hop === 0 ? 16 : n.hop === 1 ? 11 : 9;
+        const rad = n.hop === 0 ? 9 : n.hop === 1 ? 6 : 4.8;
         const isHover = hoverNode && hoverNode.id === n.id;
+        if (n.hop === 0 || isHover) {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, rad + 6, 0, Math.PI * 2);
+          ctx.fillStyle = isHover ? "rgba(139, 92, 246, 0.30)" : "rgba(124, 58, 237, 0.22)";
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, rad, 0, Math.PI * 2);
         ctx.fillStyle = n.color;
-        ctx.fillRect(n.x - sz / 2, n.y - sz / 2, sz, sz);
-        ctx.strokeStyle = isHover ? "#2563eb" : isLight ? "#0f172a" : "#ffffff";
-        ctx.lineWidth = isHover ? 3 : 2;
-        ctx.strokeRect(n.x - sz / 2, n.y - sz / 2, sz, sz);
+        ctx.fill();
+        ctx.strokeStyle = isHover ? "#C4B5FD" : isLight ? "#0F172A" : "rgba(255,255,255,0.85)";
+        ctx.lineWidth = isHover ? 2.4 : 1.5;
+        ctx.stroke();
 
-        ctx.font = n.hop === 0 ? '700 12px "Space Mono", sans-serif' : '600 11px "Work Sans", "Pretendard", sans-serif';
-        ctx.fillStyle = isLight ? "#0f172a" : n.hop === 0 ? "#38bdf8" : "#f8fafc";
+        ctx.font = n.hop === 0 ? '700 12px "JetBrains Mono", "Pretendard Variable", sans-serif' : '600 11px "Pretendard Variable", "Pretendard", sans-serif';
+        ctx.fillStyle = isLight ? "#0F172A" : n.hop === 0 ? "#DDD6FE" : "#F8FAFC";
         ctx.textAlign = "center";
-        ctx.fillText(n.label, n.x, n.y + sz / 2 + 13);
+        ctx.fillText(n.label, n.x, n.y + rad + 14);
       });
     }
 
@@ -698,9 +765,9 @@
 
     return `
       <section class="split-pane-right" aria-label="우측 비교·편집 창">
-        <div class="note-top-meta" style="border-bottom-color:var(--ai);">
+        <div class="note-top-meta" style="border-bottom-color:var(--border);">
           <div style="flex:1;min-width:200px;">
-            <div class="label" style="color:var(--ai);margin-bottom:4px;">SPLIT PANE // 좌측 원문 대조 · 우측 생각/논리 편집기</div>
+            <div class="label" style="color:var(--brand-soft, var(--ai));margin-bottom:4px;">SPLIT PANE · 좌측 원문 대조 · 우측 생각/논리 편집기</div>
             <select id="split-right-select" class="select" style="font-size:12.5px;padding:6px 8px;">
               ${optionsHtml}
             </select>
@@ -792,7 +859,7 @@
     return `
       <div class="ob-card" style="margin-bottom:24px;">
         <div class="ob-card__head">
-          <span>DAILY HABIT &amp; JOURNAL HEATMAP // 데일리 습관 · 에너지 · 회고 캘린더 (${esc(v2State.calMonth)})</span>
+          <span>DAILY HABIT &amp; JOURNAL HEATMAP · 데일리 습관 · 에너지 · 회고 캘린더 (${esc(v2State.calMonth)})</span>
           <div style="display:flex;gap:6px;align-items:center;">
             <span class="ob-badge">기록일 ${loggedDaysInMonth}D</span>
             <span class="ob-badge ob-badge--low">습관 달성 ${totalHabitChecks}회</span>
@@ -809,16 +876,16 @@
               <div class="ob-cal-grid">${cellsHtml.join("")}</div>
               <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-family:var(--font-mono);font-size:11px;color:var(--muted);">
                 <span>범례:</span>
-                <span><strong style="color:#047857;">■ 3/3 달성</strong></span>
-                <span><strong style="color:#0284c7;">■ 2/3 달성</strong></span>
-                <span><strong style="color:#d97706;">■ 1/3 달성</strong></span>
+                <span><strong style="color:#10B981;">● 3/3 달성</strong></span>
+                <span><strong style="color:#38BDF8;">● 2/3 달성</strong></span>
+                <span><strong style="color:#F59E0B;">● 1/3 달성</strong></span>
                 <span>● 데일리 노트 존재 (AGENTS.md 규칙: 미입력 습관은 추정하지 않고 실제 값만 표시)</span>
               </div>
             </div>
 
-            <div style="background:var(--surface);border:2px solid var(--frame);border-left:5px solid #059669;padding:16px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid var(--frame);">
-                <strong class="ob-mono" style="font-size:15px;color:var(--ink);">📅 ${esc(v2State.calSelectedDate)} 데일리 점검 · 회고</strong>
+            <div class="tl-insight-card" style="margin-top:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--divider);">
+                <strong class="ob-mono" style="font-size:14.5px;color:var(--ink-1);">📅 ${esc(v2State.calSelectedDate)} 데일리 점검 · 회고</strong>
                 ${
                   selNote
                     ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(selNote.path)}">OPEN NOTE →</button>`
@@ -826,7 +893,7 @@
                 }
               </div>
 
-              <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:14px;padding:10px;background:var(--surface);border:2px solid var(--frame);">
+              <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px;padding:10px 12px;background:var(--glass-surface);border:1px solid var(--border);border-radius:12px;">
                 <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;">
                   <input type="checkbox" id="cal-habit-ex" class="task-toggle" ${p["habit_운동"] === true ? "checked" : ""} />
                   <span>운동 (habit_운동)</span>
@@ -847,22 +914,22 @@
 
               <div class="form-row">
                 <div style="flex:1;">
-                  <label class="label" style="font-size:11px;display:block;margin-bottom:2px;">ONE THING // 오늘 가장 중요한 1개</label>
+                  <label class="label" style="font-size:11px;display:block;margin-bottom:2px;">ONE THING · 오늘 가장 중요한 1개</label>
                   <input type="text" id="cal-one-thing" class="input" value="${esc(p.one_thing ?? "")}" placeholder="오늘의 핵심 1가지" style="padding:6px 10px;" />
                 </div>
                 <div style="flex:1;">
-                  <label class="label" style="font-size:11px;display:block;margin-bottom:2px;">WIN // 오늘 해낸 것</label>
+                  <label class="label" style="font-size:11px;display:block;margin-bottom:2px;">WIN · 오늘 해낸 것</label>
                   <input type="text" id="cal-win" class="input" value="${esc(p.win ?? "")}" placeholder="성취한 일" style="padding:6px 10px;" />
                 </div>
               </div>
 
               <div class="form-row">
                 <div style="flex:1;">
-                  <label class="label" style="font-size:11px;display:block;margin-bottom:2px;">MISS // 놓친 것</label>
+                  <label class="label" style="font-size:11px;display:block;margin-bottom:2px;">MISS · 놓친 것</label>
                   <input type="text" id="cal-miss" class="input" value="${esc(p.miss ?? "")}" placeholder="아쉬운 점" style="padding:6px 10px;" />
                 </div>
                 <div style="flex:1;">
-                  <label class="label" style="font-size:11px;display:block;margin-bottom:2px;">TOMORROW // 내일 하나만 바꾼다면</label>
+                  <label class="label" style="font-size:11px;display:block;margin-bottom:2px;">TOMORROW · 내일 하나만 바꾼다면</label>
                   <input type="text" id="cal-tomorrow" class="input" value="${esc(p.tomorrow ?? "")}" placeholder="내일 행동" style="padding:6px 10px;" />
                 </div>
               </div>

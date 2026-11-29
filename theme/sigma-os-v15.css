@@ -1,19 +1,17 @@
 /* ==========================================================================
- * TRUTH OS × TRUTHLINE v15.12 Unified Design System
+ * TRUTH OS × TRUTHLINE v15.13 Unified Design System (Twin-App Architecture)
  * - 100% Shared Tokens: Pretendard Variable + JetBrains Mono, 3-Tier Glass
- *   (translucent | standard | opaque), Deep Jewel 4-Color Palette, Zero Left Bars
- * - Dark Default: 100K Nebula Flux (Active Motion Locked)
- * - White Mode: Zero-Particle 18 Contour Lines + Silk Aurora + 3-Ring Pulse
+ *   (translucent | standard [default] | opaque) + 1-Layer Card (+1 Tier),
+ *   Violet-Dominant Prism Lock-On, Cool Deep Steel Blue Cruise, Deep Amber & Crimson
+ * - Purges ALL legacy opaque boxes, sharp 0px corners, neon borders & thick left bars
  * ========================================================================== */
 
 :root,
 [data-theme="dark"] {
-  /* 100% Identical TRUTHLINE Typography */
   --font-sans: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
   --font-display: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Brand Violet Spectrum */
   --brand: #7C3AED;
   --brand-soft: #8B5CF6;
   --brand-bright: #C4B5FD;
@@ -21,10 +19,14 @@
   --sigma-brand-soft: var(--brand-soft);
   --sigma-brand-bright: var(--brand-bright);
 
-  /* Dark Default — Tier 1: translucent (투명) */
+  /* Violet-Dominant Holographic Prism Border Gradient (55%+ Violet) */
+  --sig-lock-prism-border: linear-gradient(125deg, #6D28D9 0%, #8B5CF6 28%, #C084FC 44%, #F472B6 58%, #38BDF8 74%, #34D399 88%, #7C3AED 100%);
+
+  /* Dark — Tier 1: translucent (투명) */
   --bg-page: #060711;
   --glass-surface: rgba(11, 13, 24, 0.40);
   --glass-card: rgba(12, 14, 26, 0.44);
+  --glass-stock-card: rgba(11, 13, 24, 0.58);
   --glass-elevated: rgba(14, 16, 30, 0.72);
   --glass-hover: rgba(24, 26, 46, 0.62);
   --glass-blur: 14px;
@@ -37,14 +39,16 @@
   --ink-2: #CBD5E1;
   --ink-3: #94A3B8;
 
-  /* Deep Jewel 4-Color Signals (100% Identical to TRUTHLINE) */
-  --sig-lock-bg: rgba(6, 78, 59, 0.56);
-  --sig-lock-border: rgba(52, 211, 153, 0.52);
-  --sig-lock-text: #6EE7B7;
+  /* 4-Signal Hierarchy (100% Identical to TRUTHLINE v15.13) */
+  --sig-lock-bg: linear-gradient(135deg, #2B1250 0%, #371A70 48%, #471B58 76%, #172B52 100%);
+  --sig-lock-border: rgba(192, 132, 252, 0.62);
+  --sig-lock-text: #F5F3FF;
+  --sig-lock-glow: 0 0 10px rgba(192, 132, 252, 0.45);
+  --sig-lock-shadow: 0 0 16px rgba(139, 92, 246, 0.28), inset 0 0 12px rgba(192, 132, 252, 0.12);
 
-  --sig-cruise-bg: rgba(59, 7, 100, 0.56);
-  --sig-cruise-border: rgba(167, 139, 250, 0.50);
-  --sig-cruise-text: #DDD6FE;
+  --sig-cruise-bg: rgba(23, 37, 84, 0.56);
+  --sig-cruise-border: rgba(96, 165, 250, 0.38);
+  --sig-cruise-text: #BFDBFE;
 
   --sig-watch-bg: rgba(113, 63, 18, 0.56);
   --sig-watch-border: rgba(251, 191, 36, 0.50);
@@ -53,6 +57,10 @@
   --sig-falsified-bg: rgba(127, 29, 29, 0.58);
   --sig-falsified-border: rgba(248, 113, 113, 0.54);
   --sig-falsified-text: #FCA5A5;
+
+  --sig-valid-bg: rgba(6, 78, 59, 0.52);
+  --sig-valid-border: rgba(52, 211, 153, 0.48);
+  --sig-valid-text: #6EE7B7;
 
   /* Legacy Alias Tokens */
   --sigma-bg: var(--bg-page);
@@ -68,7 +76,7 @@
   --sigma-ink-2: var(--ink-2);
   --sigma-ink-3: var(--ink-3);
 
-  /* Map Existing Shell Variables -> v15.12 Translucent Glass */
+  /* Remap ALL Legacy Shell Variables -> Translucent Glass */
   --page-bg: transparent;
   --canvas: var(--glass-surface);
   --surface: var(--glass-card);
@@ -82,14 +90,14 @@
   --muted: var(--ink-3);
   --frame: var(--border);
   --hairline: var(--divider);
-  --card-head-bg: rgba(18, 20, 38, 0.52);
+  --card-head-bg: rgba(18, 20, 38, 0.46);
   --card-head-ink: var(--ink-1);
   --card-head-accent: var(--brand-soft);
-  --elevated-head-bg: var(--sig-cruise-bg);
-  --elevated-head-ink: var(--sig-cruise-text);
+  --elevated-head-bg: rgba(18, 20, 38, 0.48);
+  --elevated-head-ink: var(--ink-1);
   --elevated-head-accent: var(--brand-bright);
-  --table-head-bg: rgba(18, 20, 38, 0.56);
-  --table-head-ink: var(--ink-2);
+  --table-head-bg: rgba(18, 20, 38, 0.52);
+  --table-head-ink: var(--ink-3);
   --primary-bg: var(--brand);
   --primary-ink: #FFFFFF;
   --primary-border: var(--brand-soft);
@@ -98,18 +106,20 @@
   --chip-bg: var(--glass-card);
   --chip-active-bg: var(--brand);
   --chip-active-ink: #FFFFFF;
-  --wikilink-bg: var(--sig-cruise-bg);
-  --wikilink-border: var(--sig-cruise-border);
+  --wikilink-bg: rgba(76, 29, 149, 0.42);
+  --wikilink-border: rgba(167, 139, 250, 0.45);
   --h2-bg: var(--glass-card);
   --h2-accent: var(--brand-soft);
   --accent-ink: var(--brand-bright);
   --phosphor: var(--brand-bright);
   --link: var(--brand-bright);
+  --chart-grid: rgba(255, 255, 255, 0.06);
+  --chart-axis: #94A3B8;
 
-  --block-aqua: rgba(14, 116, 144, 0.34);
-  --block-lavender: var(--sig-cruise-bg);
+  --block-aqua: rgba(14, 116, 144, 0.28);
+  --block-lavender: rgba(76, 29, 149, 0.36);
   --block-mist: var(--glass-card);
-  --block-mint: var(--sig-lock-bg);
+  --block-mint: var(--sig-valid-bg);
   --block-rose: var(--sig-falsified-bg);
   --block-peach: var(--sig-watch-bg);
   --block-kelp: var(--glass-card);
@@ -135,10 +145,11 @@
   --ai: #C4B5FD;
 }
 
-/* Dark — Tier 2: standard (표준) */
+/* Dark — Tier 2: standard (표준 — 기본값) */
 [data-theme="dark"][data-glass="standard"] {
   --glass-surface: rgba(11, 13, 24, 0.58);
   --glass-card: rgba(12, 14, 26, 0.62);
+  --glass-stock-card: rgba(11, 13, 24, 0.74);
   --glass-elevated: rgba(14, 16, 30, 0.84);
   --glass-blur: 16px;
   --field: rgba(11, 13, 24, 0.72);
@@ -148,6 +159,7 @@
 [data-theme="dark"][data-glass="opaque"] {
   --glass-surface: rgba(10, 12, 22, 0.80);
   --glass-card: rgba(12, 14, 26, 0.84);
+  --glass-stock-card: rgba(10, 12, 22, 0.90);
   --glass-elevated: rgba(14, 16, 30, 0.94);
   --glass-blur: 18px;
   --field: rgba(10, 12, 22, 0.88);
@@ -158,6 +170,7 @@
   --bg-page: #F7F8FC;
   --glass-surface: rgba(255, 255, 255, 0.46);
   --glass-card: rgba(255, 255, 255, 0.50);
+  --glass-stock-card: rgba(255, 255, 255, 0.64);
   --glass-elevated: rgba(255, 255, 255, 0.82);
   --glass-hover: rgba(255, 255, 255, 0.76);
   --glass-blur: 12px;
@@ -170,14 +183,15 @@
   --ink-2: #334155;
   --ink-3: #64748B;
 
-  /* Deep Jewel 4-Color Signals (Light — 100% Identical to TRUTHLINE) */
-  --sig-lock-bg: rgba(6, 78, 59, 0.12);
-  --sig-lock-border: rgba(6, 95, 70, 0.36);
-  --sig-lock-text: #065F46;
+  --sig-lock-bg: linear-gradient(135deg, #F3EEFF 0%, #F7F2FF 48%, #FDF2FA 78%, #EFF8FF 100%);
+  --sig-lock-border: rgba(124, 58, 237, 0.46);
+  --sig-lock-text: #4C1D95;
+  --sig-lock-glow: none;
+  --sig-lock-shadow: 0 2px 12px rgba(124, 58, 237, 0.14);
 
-  --sig-cruise-bg: rgba(76, 29, 149, 0.11);
-  --sig-cruise-border: rgba(91, 33, 182, 0.34);
-  --sig-cruise-text: #4C1D95;
+  --sig-cruise-bg: rgba(30, 58, 138, 0.08);
+  --sig-cruise-border: rgba(30, 64, 175, 0.24);
+  --sig-cruise-text: #1E3A8A;
 
   --sig-watch-bg: rgba(120, 53, 15, 0.12);
   --sig-watch-border: rgba(146, 64, 14, 0.36);
@@ -187,14 +201,24 @@
   --sig-falsified-border: rgba(153, 27, 27, 0.38);
   --sig-falsified-text: #991B1B;
 
+  --sig-valid-bg: rgba(6, 78, 59, 0.11);
+  --sig-valid-border: rgba(6, 95, 70, 0.34);
+  --sig-valid-text: #065F46;
+
   --field: rgba(255, 255, 255, 0.66);
   --row-alt: rgba(76, 29, 149, 0.035);
   --card-head-bg: rgba(255, 255, 255, 0.54);
+  --elevated-head-bg: rgba(255, 255, 255, 0.56);
   --table-head-bg: rgba(248, 250, 252, 0.62);
+  --wikilink-bg: rgba(76, 29, 149, 0.09);
+  --wikilink-border: rgba(109, 40, 217, 0.28);
   --accent-ink: #5B21B6;
   --phosphor: #6D28D9;
   --link: #5B21B6;
-  --block-aqua: rgba(14, 116, 144, 0.11);
+  --chart-grid: rgba(15, 23, 42, 0.08);
+  --chart-axis: #475569;
+  --block-aqua: rgba(14, 116, 144, 0.10);
+  --block-lavender: rgba(76, 29, 149, 0.09);
 
   --us-up: #047857;
   --us-down: #B91C1C;
@@ -209,10 +233,11 @@
   --ai: #5B21B6;
 }
 
-/* White — Tier 2: standard (표준) */
+/* White — Tier 2: standard (표준 — 기본값) */
 [data-theme="light"][data-glass="standard"] {
   --glass-surface: rgba(255, 255, 255, 0.64);
   --glass-card: rgba(255, 255, 255, 0.68);
+  --glass-stock-card: rgba(255, 255, 255, 0.80);
   --glass-elevated: rgba(255, 255, 255, 0.90);
   --glass-blur: 14px;
   --field: rgba(255, 255, 255, 0.78);
@@ -222,12 +247,12 @@
 [data-theme="light"][data-glass="opaque"] {
   --glass-surface: rgba(255, 255, 255, 0.86);
   --glass-card: rgba(255, 255, 255, 0.90);
+  --glass-stock-card: rgba(255, 255, 255, 0.94);
   --glass-elevated: rgba(255, 255, 255, 0.96);
   --glass-blur: 16px;
   --field: rgba(255, 255, 255, 0.94);
 }
 
-/* Preserve Market Color Direction Override */
 :root[data-market="kr"], [data-market="kr"] {
   --up: var(--kr-up);
   --down: var(--kr-down);
@@ -243,6 +268,21 @@
   --sell: var(--us-down);
   --chart-up: var(--us-up);
   --chart-down: var(--us-down);
+}
+
+@keyframes prism-shift {
+  0% { background-position: 0% 50%, 0% 50%; }
+  50% { background-position: 100% 50%, 100% 50%; }
+  100% { background-position: 0% 50%, 0% 50%; }
+}
+
+.sig-star-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -2px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.55));
 }
 
 /* ==========================================================================
@@ -266,11 +306,10 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-button, input, select, textarea {
-  font-family: inherit !important;
-}
+button, input, select, textarea { font-family: inherit !important; }
 
 .mono,
+.ob-mono,
 code,
 pre,
 .note-path,
@@ -279,28 +318,31 @@ pre,
 .ob-badge,
 .ob-footer__base,
 .folder-header,
-table.ob-table th {
+table.ob-table th,
+.tl-eyebrow {
   font-family: var(--font-mono) !important;
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom Scrollbar Matching Glass Palette */
+.tl-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--brand-soft);
+  text-transform: uppercase;
+}
+
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 999px;
-}
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--brand-soft); }
 
-/* Flow Layout Layering (Preserves fixed modals/toast/bottom-nav) */
 body.sigma-v15-active > header,
 body.sigma-v15-active > main,
 body.sigma-v15-active > footer {
   position: relative;
   z-index: 2;
 }
-
 body.sigma-v15-active .modal-backdrop {
   position: fixed !important;
   inset: 0 !important;
@@ -309,26 +351,20 @@ body.sigma-v15-active .modal-backdrop {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
-
-body.sigma-v15-active .toast {
-  position: fixed !important;
-  z-index: 1100 !important;
-}
-
-body.sigma-v15-active .mobile-bottom-nav {
-  position: fixed !important;
-  z-index: 500 !important;
-}
+body.sigma-v15-active .toast { position: fixed !important; z-index: 1100 !important; }
+body.sigma-v15-active .mobile-bottom-nav { position: fixed !important; z-index: 500 !important; }
 
 /* ==========================================================================
- * TRUTH OS Header (3-Node Brand Logo + TRUTHLINE Switcher + Pill Controls)
+ * Header & TRUTHLINE Pill Controls
  * ========================================================================== */
 body.sigma-v15-active .ob-nav {
   position: sticky !important;
   top: 0 !important;
   z-index: 40 !important;
-  min-height: 56px !important;
-  padding: 6px 24px !important;
+  min-height: 54px !important;
+  padding: 6px 16px !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
   background: var(--glass-surface) !important;
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -337,13 +373,39 @@ body.sigma-v15-active .ob-nav {
   border-bottom: 1px solid var(--border) !important;
   box-shadow: none !important;
 }
-
-.tl-brand-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+body.sigma-v15-active .ob-nav__links {
+  gap: 2px !important;
+  flex-wrap: nowrap !important;
+  flex-shrink: 0 !important;
+}
+body.sigma-v15-active .ob-nav__actions {
+  gap: 5px !important;
+  flex-wrap: nowrap !important;
+  flex-shrink: 0 !important;
+}
+body.sigma-v15-active .ob-nav__actions .ob-btn--sm {
+  height: 28px !important;
+  padding: 0 9px !important;
+  font-size: 11px !important;
+  white-space: nowrap !important;
+}
+body.sigma-v15-active .ob-nav__actions .seg-group {
+  flex-wrap: nowrap !important;
+  flex-shrink: 0 !important;
+}
+body.sigma-v15-active .ob-nav__actions .seg-btn {
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+}
+body.sigma-v15-active .ob-footer {
+  margin-bottom: 58px !important;
+}
+@media (max-width: 1160px) {
+  body.sigma-v15-active .ob-nav { flex-wrap: wrap !important; }
+  body.sigma-v15-active .ob-nav__links { flex-shrink: 1 !important; }
 }
 
+.tl-brand-wrap { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
 body.sigma-v15-active .ob-nav__mark {
   display: inline-flex;
   align-items: center;
@@ -356,22 +418,9 @@ body.sigma-v15-active .ob-nav__mark {
   text-transform: uppercase;
   cursor: pointer;
 }
-
-.tl-brand-nodes {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.tl-brand-nodes span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ink-3);
-}
-.tl-brand-nodes span:nth-child(3) {
-  background: var(--brand-soft);
-  box-shadow: 0 0 10px rgba(139, 92, 246, 0.85);
-}
+.tl-brand-nodes { display: inline-flex; align-items: center; gap: 4px; }
+.tl-brand-nodes span { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.tl-brand-nodes span:nth-child(3) { background: var(--brand-soft); box-shadow: 0 0 10px rgba(139, 92, 246, 0.85); }
 
 .tl-switch-link {
   display: inline-flex;
@@ -396,7 +445,6 @@ body.sigma-v15-active .ob-nav__mark {
   background: var(--sig-cruise-bg);
 }
 
-/* Segmented Pill Controls (Identical to TRUTHLINE Header) */
 .seg-group {
   display: inline-flex;
   align-items: center;
@@ -404,6 +452,8 @@ body.sigma-v15-active .ob-nav__mark {
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 2px;
+  gap: 2px;
+  flex-wrap: wrap;
 }
 .seg-btn {
   border: 0;
@@ -412,7 +462,7 @@ body.sigma-v15-active .ob-nav__mark {
   font-family: var(--font-sans) !important;
   font-size: 11px;
   font-weight: 600;
-  padding: 4px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
@@ -420,9 +470,34 @@ body.sigma-v15-active .ob-nav__mark {
 }
 .seg-btn:hover { color: var(--ink-1); }
 .seg-btn.active {
-  background: var(--brand, #7C3AED) !important;
+  background: linear-gradient(135deg, #6D28D9, #7C3AED) !important;
   color: #FFFFFF !important;
   font-weight: 700;
+}
+
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  background: var(--glass-card);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ink-2);
+  font-family: var(--font-sans) !important;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.chip-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-1);
+  background: var(--glass-hover);
+  transform: translateY(-1px);
 }
 
 body.sigma-v15-active .ob-nav__link {
@@ -431,37 +506,40 @@ body.sigma-v15-active .ob-nav__link {
   background: transparent !important;
   color: var(--ink-3) !important;
   font-family: var(--font-sans) !important;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   font-weight: 600 !important;
   letter-spacing: -0.01em !important;
   text-transform: none !important;
-  padding: 6px 12px !important;
+  padding: 5px 9px !important;
+  white-space: nowrap !important;
 }
 body.sigma-v15-active .ob-nav__link:hover {
   background: var(--glass-hover) !important;
   color: var(--ink-1) !important;
 }
 body.sigma-v15-active .ob-nav__link.is-active {
-  background: var(--brand, #7C3AED) !important;
+  background: linear-gradient(135deg, #6D28D9, #7C3AED) !important;
   border-color: var(--brand-soft, #8B5CF6) !important;
   color: #FFFFFF !important;
   font-weight: 700 !important;
 }
 
 /* ==========================================================================
- * Translucent Glass Containers & Zero Thick Left Bars
+ * Translucent Glass Containers & Zero Sharp 0px Corners / Left Bars
  * ========================================================================== */
 body.sigma-v15-active .ob-stat,
 body.sigma-v15-active .ob-card,
+body.sigma-v15-active .ob-card--inverse,
 body.sigma-v15-active .ob-ai-panel,
 body.sigma-v15-active .ob-block,
+body.sigma-v15-active [class*="ob-tone-"],
 body.sigma-v15-active .sidebar,
 body.sigma-v15-active .note-reader,
 body.sigma-v15-active .split-pane-right,
-body.sigma-v15-active .ob-chart-stage,
 body.sigma-v15-active .ob-graph-box,
 body.sigma-v15-active .val-kpi-box,
 body.sigma-v15-active .val-pipeline-step,
+body.sigma-v15-active .val-mos-chart,
 body.sigma-v15-active .ob-footer,
 body.sigma-v15-active .mobile-bottom-nav,
 body.sigma-v15-active .sigma-glass {
@@ -471,6 +549,7 @@ body.sigma-v15-active .sigma-glass {
   border: 1px solid var(--border) !important;
   border-radius: 16px !important;
   box-shadow: none !important;
+  color: var(--ink-1) !important;
 }
 
 body.sigma-v15-active .ob-footer,
@@ -514,6 +593,7 @@ body.sigma-v15-active .ob-card--elevated > .ob-card__head {
   text-transform: none !important;
   border: 0 !important;
   border-bottom: 1px solid var(--divider) !important;
+  padding: 14px 18px !important;
 }
 
 /* Remove ALL thick left vertical accent bars everywhere */
@@ -534,14 +614,337 @@ body.sigma-v15-active .val-pipeline-step {
   border-left-width: 1px !important;
 }
 
-/* Top Stat Strip Clean 1px Jewel Borders */
+/* Top Stat Strip Clean 1px Borders */
+body.sigma-v15-active .ob-stat { padding: 14px 16px !important; }
 body.sigma-v15-active .ob-stat:nth-child(1) { border-color: var(--sig-cruise-border) !important; }
-body.sigma-v15-active .ob-stat:nth-child(2) { border-color: var(--sig-lock-border) !important; }
+body.sigma-v15-active .ob-stat:nth-child(2) { border-color: var(--sig-valid-border) !important; }
 body.sigma-v15-active .ob-stat:nth-child(3) { border-color: var(--sig-watch-border) !important; }
 body.sigma-v15-active .ob-stat:nth-child(4) { border-color: var(--sig-falsified-border) !important; }
 body.sigma-v15-active .ob-stat:nth-child(5) { border-color: var(--border-strong) !important; }
 
-/* Buttons, Chips & Pill Search Inputs (Zero Blank Pill Guarantee) */
+/* ==========================================================================
+ * B-2. TRUTHLINE Editorial Time-Series Terminal & 2-Tier Insight Card
+ * ========================================================================== */
+.tl-ts-panel {
+  background: var(--glass-surface) !important;
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border) !important;
+  border-radius: 20px !important;
+  padding: 20px 22px !important;
+  margin-bottom: 22px;
+}
+.tl-ts-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--divider);
+}
+.tl-ts-title {
+  margin: 4px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink-1);
+}
+.tl-ts-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.tl-ts-company {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tl-ts-company strong {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--ink-1);
+}
+.tl-ts-company span {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+body.sigma-v15-active .ob-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+body.sigma-v15-active .ob-legend-swatch {
+  width: 9px !important;
+  height: 9px !important;
+  border-radius: 999px !important;
+  display: inline-block;
+}
+
+body.sigma-v15-active .ob-chart-stage {
+  background: rgba(11, 13, 24, 0.24) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+  padding: 12px 10px 8px !important;
+  overflow: hidden;
+}
+[data-theme="light"] body.sigma-v15-active .ob-chart-stage {
+  background: rgba(255, 255, 255, 0.34) !important;
+}
+
+/* 2-Tier Rounded Glass Insight Card (Replaces sharp rectangular readout) */
+.tl-insight-card {
+  margin-top: 14px;
+  background: var(--glass-card);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.tl-insight-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tl-insight-kpi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: var(--glass-surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.tl-insight-kpi strong {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+}
+.tl-insight-fact {
+  padding-top: 10px;
+  border-top: 1px solid var(--divider);
+  font-size: 13px;
+  line-height: 1.62;
+  color: var(--ink-2);
+}
+.tl-insight-fact strong {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--brand-soft);
+  margin-right: 6px;
+}
+
+.tl-ts-quarters {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-start;
+  overflow-x: auto;
+}
+
+/* ==========================================================================
+ * B-3. Category Tab Pills & 3-Tier Investment Thesis Cards (+1 Glass Tier)
+ * ========================================================================== */
+.tl-subtab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.tl-subtab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: var(--glass-card);
+  backdrop-filter: blur(10px);
+  color: var(--ink-2);
+  font-family: var(--font-sans) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.tl-subtab-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-1);
+  background: var(--glass-hover);
+}
+.tl-subtab-pill.is-active {
+  background: linear-gradient(135deg, #6D28D9, #7C3AED) !important;
+  border-color: rgba(196, 181, 253, 0.42) !important;
+  color: #FFFFFF !important;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.30);
+}
+.tl-subtab-cnt {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  opacity: 0.85;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Rounded 10px Glossy Ticker Logo Badge (Replaces square .ob-ticker) */
+body.sigma-v15-active .ob-ticker,
+.tl-logo-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 40px !important;
+  height: 34px !important;
+  padding: 0 9px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+  color: #FFFFFF !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Standalone 1-Layer Investment Thesis Cards (+1 Tier Glass Compensation) */
+.truth-thesis-card {
+  background: var(--glass-stock-card) !important;
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+  padding: 16px 18px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.truth-thesis-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 12px 30px rgba(124, 58, 237, 0.18) !important;
+}
+.truth-thesis-card.is-core {
+  border: 1px solid transparent !important;
+  background:
+    linear-gradient(135deg, rgba(88, 28, 135, 0.20), rgba(12, 14, 26, 0.74) 55%, rgba(56, 189, 248, 0.12) 100%) padding-box,
+    var(--sig-lock-prism-border) border-box !important;
+  background-size: 100% 100%, 240% 240% !important;
+  animation: prism-shift 7s ease-in-out infinite;
+}
+[data-theme="light"] .truth-thesis-card.is-core {
+  background:
+    linear-gradient(135deg, rgba(245, 243, 255, 0.88), rgba(255, 255, 255, 0.84) 55%, rgba(240, 249, 255, 0.86) 100%) padding-box,
+    var(--sig-lock-prism-border) border-box !important;
+}
+
+.truth-thesis-tier1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.truth-thesis-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.truth-thesis-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink-1);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.truth-thesis-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+/* Deep Jewel Status Badges (Shared with TRUTHLINE) */
+.sig-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.sig-badge.lock {
+  border: 1px solid transparent;
+  background: var(--sig-lock-bg) padding-box, var(--sig-lock-prism-border) border-box;
+  background-size: 100% 100%, 240% 240%;
+  animation: prism-shift 7s ease-in-out infinite;
+  color: var(--sig-lock-text);
+  font-weight: 800;
+  text-shadow: var(--sig-lock-glow);
+  box-shadow: var(--sig-lock-shadow);
+}
+.sig-badge.cruise { background: var(--sig-cruise-bg); border-color: var(--sig-cruise-border); color: var(--sig-cruise-text); }
+.sig-badge.watch { background: var(--sig-watch-bg); border-color: var(--sig-watch-border); color: var(--sig-watch-text); }
+.sig-badge.falsified { background: var(--sig-falsified-bg); border-color: var(--sig-falsified-border); color: var(--sig-falsified-text); }
+.sig-badge.valid { background: var(--sig-valid-bg); border-color: var(--sig-valid-border); color: var(--sig-valid-text); }
+
+body.sigma-v15-active .val-stock-mini {
+  background: var(--glass-surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  padding: 8px 10px !important;
+  margin-bottom: 10px;
+}
+body.sigma-v15-active .val-mos-bar-wrap {
+  background: var(--glass-card) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 999px !important;
+  overflow: hidden;
+}
+body.sigma-v15-active .val-mos-fill { border-radius: 999px !important; }
+body.sigma-v15-active .ob-graph-toolbar {
+  background: var(--glass-card) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--divider) !important;
+  border-radius: 0 !important;
+}
+body.sigma-v15-active .ob-cal-cell,
+body.sigma-v15-active .ob-cal-dow {
+  border-radius: 10px !important;
+  border: 1px solid var(--border) !important;
+}
+body.sigma-v15-active .quick-file-chip {
+  border-radius: 999px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--glass-card) !important;
+}
+
+/* Buttons, Chips & Pill Inputs (Zero Blank Pill Guarantee) */
 body.sigma-v15-active .ob-btn,
 body.sigma-v15-active .ob-chip {
   background: var(--glass-card) !important;
@@ -568,15 +971,10 @@ body.sigma-v15-active .ob-btn[aria-pressed="true"],
 body.sigma-v15-active .ob-chip.is-active,
 body.sigma-v15-active .ob-chip.active,
 body.sigma-v15-active .ob-chip[aria-pressed="true"] {
-  background: var(--brand, #7C3AED) !important;
+  background: linear-gradient(135deg, #6D28D9, #7C3AED) !important;
   border-color: var(--brand-soft, #8B5CF6) !important;
   color: #FFFFFF !important;
   font-weight: 700 !important;
-}
-body.sigma-v15-active .ob-btn--primary:hover,
-body.sigma-v15-active .ob-btn--ai:hover {
-  background: var(--brand-soft, #8B5CF6) !important;
-  color: #FFFFFF !important;
 }
 
 body.sigma-v15-active .input,
@@ -600,7 +998,7 @@ body.sigma-v15-active .textarea:focus {
   box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22);
 }
 
-/* Vault Tree Sidebar (Eyebrow Mono Group Headers + Royal Purple Active File) */
+/* Vault Tree Sidebar (Royal Purple Active File) */
 body.sigma-v15-active .folder-header {
   background: var(--glass-card) !important;
   border: 1px solid var(--border) !important;
@@ -623,15 +1021,21 @@ body.sigma-v15-active .file-item:hover {
   color: var(--ink-1) !important;
 }
 body.sigma-v15-active .file-item.active {
-  background: var(--sig-cruise-bg) !important;
-  border-color: var(--sig-cruise-border) !important;
-  color: var(--sig-cruise-text) !important;
+  background: rgba(59, 7, 100, 0.52) !important;
+  border-color: rgba(167, 139, 250, 0.50) !important;
+  color: #DDD6FE !important;
   font-weight: 700 !important;
+}
+[data-theme="light"] body.sigma-v15-active .file-item.active {
+  background: rgba(76, 29, 149, 0.11) !important;
+  border-color: rgba(91, 33, 182, 0.34) !important;
+  color: #4C1D95 !important;
 }
 
 /* ==========================================================================
- * Long-Form Obsidian Markdown Reader Typography & Deep Jewel 4-Color Callouts
+ * Long-Form Obsidian Markdown Reader & Deep Jewel 4-Color Callouts
  * ========================================================================== */
+body.sigma-v15-active .note-top-meta { border-bottom: 1px solid var(--divider) !important; }
 body.sigma-v15-active .props-grid {
   background: var(--glass-card) !important;
   border: 1px solid var(--border) !important;
@@ -682,12 +1086,9 @@ body.sigma-v15-active .md-body h3 {
   color: var(--brand-soft);
 }
 body.sigma-v15-active .md-body p,
-body.sigma-v15-active .md-body li {
-  color: var(--ink-2);
-}
-body.sigma-v15-active .md-body strong {
-  color: var(--ink-1);
-}
+body.sigma-v15-active .md-body li { color: var(--ink-2); }
+body.sigma-v15-active .md-body strong { color: var(--ink-1); }
+body.sigma-v15-active .md-body hr { border: 0 !important; border-top: 1px solid var(--divider) !important; }
 body.sigma-v15-active .md-body code {
   font-family: var(--font-mono) !important;
   font-size: 0.88em;
@@ -697,20 +1098,14 @@ body.sigma-v15-active .md-body code {
   color: var(--brand-bright);
   padding: 2px 6px;
 }
-[data-theme="light"] body.sigma-v15-active .md-body code {
-  color: #5B21B6;
-}
+[data-theme="light"] body.sigma-v15-active .md-body code { color: #5B21B6; }
 body.sigma-v15-active .md-body pre {
   background: var(--glass-elevated) !important;
   border: 1px solid var(--border) !important;
   border-radius: 14px !important;
   padding: 14px 16px !important;
 }
-body.sigma-v15-active .md-body pre code {
-  background: transparent !important;
-  border: 0 !important;
-  color: var(--ink-1) !important;
-}
+body.sigma-v15-active .md-body pre code { background: transparent !important; border: 0 !important; color: var(--ink-1) !important; }
 body.sigma-v15-active .md-body blockquote {
   background: var(--glass-card) !important;
   border: 1px solid var(--border) !important;
@@ -720,13 +1115,14 @@ body.sigma-v15-active .md-body blockquote {
 }
 
 body.sigma-v15-active .wikilink {
-  background: var(--sig-cruise-bg) !important;
-  color: var(--sig-cruise-text) !important;
-  border: 1px solid var(--sig-cruise-border) !important;
+  background: var(--wikilink-bg) !important;
+  color: var(--brand-bright) !important;
+  border: 1px solid var(--wikilink-border) !important;
   border-radius: 6px !important;
   padding: 1px 7px !important;
   font-weight: 600 !important;
 }
+[data-theme="light"] body.sigma-v15-active .wikilink { color: #4C1D95 !important; }
 body.sigma-v15-active .wikilink:hover {
   background: var(--brand) !important;
   color: #FFFFFF !important;
@@ -743,7 +1139,6 @@ body.sigma-v15-active .task-toggle:checked {
   border-color: var(--brand-soft) !important;
 }
 
-/* Tables */
 body.sigma-v15-active table.ob-table {
   background: var(--glass-card);
   border: 1px solid var(--border);
@@ -762,7 +1157,7 @@ body.sigma-v15-active table.ob-table td {
   color: var(--ink-2);
 }
 
-/* Deep Jewel 4-Color Obsidian Callouts (1px border, zero thick left bar) */
+/* Deep Jewel 4-Color Obsidian Callouts */
 body.sigma-v15-active .callout,
 body.sigma-v15-active .sigma-callout {
   border-radius: 14px !important;
@@ -784,45 +1179,34 @@ body.sigma-v15-active .callout-tip,
 body.sigma-v15-active .callout-success,
 body.sigma-v15-active .callout-check,
 body.sigma-v15-active .sigma-callout.emerald {
-  border-color: var(--sig-lock-border) !important;
-  background: var(--sig-lock-bg) !important;
+  border-color: var(--sig-valid-border) !important;
+  background: var(--sig-valid-bg) !important;
 }
 body.sigma-v15-active .callout-tip .callout-title,
 body.sigma-v15-active .callout-success .callout-title,
-body.sigma-v15-active .callout-check .callout-title,
-body.sigma-v15-active .sigma-callout.emerald .sigma-callout-title {
-  color: var(--sig-lock-text) !important;
-}
+body.sigma-v15-active .callout-check .callout-title { color: var(--sig-valid-text) !important; }
 body.sigma-v15-active .callout-warning,
 body.sigma-v15-active .callout-caution,
-body.sigma-v15-active .callout-attention,
-body.sigma-v15-active .sigma-callout.amber {
+body.sigma-v15-active .callout-attention {
   border-color: var(--sig-watch-border) !important;
   background: var(--sig-watch-bg) !important;
 }
 body.sigma-v15-active .callout-warning .callout-title,
 body.sigma-v15-active .callout-caution .callout-title,
-body.sigma-v15-active .callout-attention .callout-title,
-body.sigma-v15-active .sigma-callout.amber .sigma-callout-title {
-  color: var(--sig-watch-text) !important;
-}
+body.sigma-v15-active .callout-attention .callout-title { color: var(--sig-watch-text) !important; }
 body.sigma-v15-active .callout-danger,
 body.sigma-v15-active .callout-error,
 body.sigma-v15-active .callout-failure,
-body.sigma-v15-active .callout-bug,
-body.sigma-v15-active .sigma-callout.crimson {
+body.sigma-v15-active .callout-bug {
   border-color: var(--sig-falsified-border) !important;
   background: var(--sig-falsified-bg) !important;
 }
 body.sigma-v15-active .callout-danger .callout-title,
 body.sigma-v15-active .callout-error .callout-title,
 body.sigma-v15-active .callout-failure .callout-title,
-body.sigma-v15-active .callout-bug .callout-title,
-body.sigma-v15-active .sigma-callout.crimson .sigma-callout-title {
-  color: var(--sig-falsified-text) !important;
-}
+body.sigma-v15-active .callout-bug .callout-title { color: var(--sig-falsified-text) !important; }
 
-/* Deep Jewel Badges & Tag Pills */
+/* Deep Jewel Badges */
 body.sigma-v15-active .ob-badge {
   border-radius: 999px !important;
   border: 1px solid var(--border) !important;
@@ -830,9 +1214,9 @@ body.sigma-v15-active .ob-badge {
   color: var(--ink-2) !important;
 }
 body.sigma-v15-active .ob-badge--up {
-  background: var(--sig-lock-bg) !important;
-  border-color: var(--sig-lock-border) !important;
-  color: var(--sig-lock-text) !important;
+  background: var(--sig-valid-bg) !important;
+  border-color: var(--sig-valid-border) !important;
+  color: var(--sig-valid-text) !important;
 }
 body.sigma-v15-active .ob-badge--down {
   background: var(--sig-falsified-bg) !important;
@@ -861,7 +1245,7 @@ body.sigma-v15-active .toast {
 }
 
 /* ==========================================================================
- * Collapsible Mini Shader & Pulse Dock (✦) — 100K Active Locked
+ * Collapsible Mini Shader & Pulse Dock (✦)
  * ========================================================================== */
 #sigma-v15-dock {
   position: fixed;
@@ -893,12 +1277,9 @@ body.sigma-v15-active .toast {
   white-space: nowrap;
   transition: all 0.15s ease;
 }
-#sigma-v15-dock .dk-btn:hover {
-  color: var(--ink-1);
-  background: var(--glass-hover);
-}
+#sigma-v15-dock .dk-btn:hover { color: var(--ink-1); background: var(--glass-hover); }
 #sigma-v15-dock .dk-btn.active {
-  background: var(--brand, #7C3AED) !important;
+  background: linear-gradient(135deg, #6D28D9, #7C3AED) !important;
   color: #FFFFFF !important;
 }
 #sigma-v15-dock.collapsed .dk-extra { display: none; }
