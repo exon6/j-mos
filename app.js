@@ -1,4 +1,4 @@
-/* TRUTH OS // PERSONAL RESEARCH & VAULT SHELL (Vault Viewer + Built-in Inbox + Zero-Prompt Auto Login) */
+/* J·MOS // PERSONAL MACRO, ALPHA & LIFE OS (Private Obsidian Vault + Live Macro/Stock Workbench) */
 (function () {
   "use strict";
 
@@ -30,7 +30,7 @@
     themesIndex: {},
     conflicts: [],
     remoteShas: {},
-    activeTab: "triage",
+    activeTab: "macro",
     thoughtFilter: "all",
     investingSubtab: "valuation",
     hubTicker: "",
@@ -866,7 +866,7 @@
   function renderStatsStrip() {
     const container = document.getElementById("stats-container");
     if (!container) return;
-    if (state.mode === "locked") {
+    if (state.mode === "locked" || state.activeTab === "macro" || state.activeTab === "alpha") {
       container.innerHTML = "";
       return;
     }
@@ -912,12 +912,16 @@
     const localEnc = localStorage.getItem(STORAGE_KEYS.tokenEnc);
     const hasAnyEnc = Boolean(localEnc || state.cloudVaultEnc);
     return `
-      <div class="ob-card ob-card--elevated" style="max-width:620px;margin:32px auto;">
+      <div class="ob-card ob-card--elevated" style="max-width:620px;margin:28px auto;">
         <div class="ob-card__head">
-          <span>PRIVATE VAULT LOCK · 비공개 TRUTH OS 인증</span>
+          <span>PRIVATE VAULT LOCK · 비공개 J·MOS 볼트 인증</span>
           <span class="ob-badge ob-badge--yellow">ZERO DATA EXPOSED</span>
         </div>
         <div class="ob-card__body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+            <button type="button" class="ob-btn ob-btn--primary ob-btn--sm" data-tab="macro">🌐 볼트 없이 매크로 분석 먼저 열기 →</button>
+            <button type="button" class="ob-btn ob-btn--sm" data-tab="alpha">🔬 종목 정밀 진단 열기 →</button>
+          </div>
           <p style="color:var(--muted);margin-bottom:18px;">
             <strong>들어갈 때마다 PAT 토큰을 입력할 필요가 없습니다.</strong><br/>
             한 번만 연결해두면 이 기기(브라우저)에 자동 저장되어 <strong>다음부터는 주소만 열면 0.5초 만에 바로 볼트로 들어갑니다.</strong> 또한 나만의 간편 비밀번호로 클라우드 금고를 저장해두면 스마트폰이나 다른 PC에서도 긴 토큰 없이 비밀번호 한 줄로 즉시 연결됩니다.
@@ -1578,11 +1582,14 @@
     const clipCount = state.selectedClippingFiles.length;
 
     return `
-      <!-- Minimal Quick TRUTH OS Inbox -->
+      <!-- Minimal Quick J·MOS Inbox -->
       <div class="ob-card ob-card--elevated quick-inbox-card">
         <div class="ob-card__head">
-          <span>빠른 TRUTH OS 수집함</span>
+          <span>✦ J·MOS 삶의 OS · 빠른 수집함</span>
           <div class="quick-inbox-head-actions">
+            <button type="button" class="ob-btn ob-btn--xs" data-tab="macro">🌐 매크로 허브</button>
+            <button type="button" class="ob-btn ob-btn--xs" data-tab="alpha">🔬 종목 진단</button>
+            <button type="button" class="ob-btn ob-btn--xs ob-btn--primary" id="btn-triage-open-capture">＋ 웹 클리핑</button>
             ${latestDaily ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(latestDaily.path)}">오늘 노트</button>` : ""}
           </div>
         </div>
@@ -1857,7 +1864,7 @@
         <div class="ob-card__head">
           <div>
             <div class="tl-ts-eyebrow" style="margin-bottom:3px;">INVESTING &amp; LLM WIKI · CORE 6 RESEARCH</div>
-            <div style="font-size:16px;font-weight:800;color:var(--ink-1);letter-spacing:-0.015em;">TRUTH OS 투자 리서치 &amp; LLM 위키</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink-1);letter-spacing:-0.015em;">J·MOS 볼트 투자 리서치 &amp; LLM 위키</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="ob-btn ob-btn--xs" data-note-path="9. Wiki/overview.md">WIKI OVERVIEW</button>
@@ -2080,28 +2087,50 @@
     const container = document.getElementById("view-container");
     if (!container) return;
 
+    // Priority 1 & 2: Macro Analysis Hub & Followed/Leading Stocks Workbench ALWAYS render immediately
+    if (state.activeTab === "macro") {
+      document.title = "🌐 매크로 분석 허브 · J·MOS";
+      if (window.JMOS && typeof window.JMOS.renderMacroView === "function") {
+        window.JMOS.renderMacroView(container);
+      } else {
+        container.innerHTML = `<div class="ob-card"><div class="ob-card__body">매크로 허브 모듈을 불러오는 중...</div></div>`;
+      }
+      return;
+    }
+
+    if (state.activeTab === "alpha") {
+      document.title = "🔬 종목 정밀 진단 · J·MOS";
+      if (window.JMOS && typeof window.JMOS.renderAlphaView === "function") {
+        window.JMOS.renderAlphaView(container);
+      } else {
+        container.innerHTML = `<div class="ob-card"><div class="ob-card__body">종목 진단 모듈을 불러오는 중...</div></div>`;
+      }
+      return;
+    }
+
+    // Private Obsidian Vault tabs remain 100% Zero-Data-Exposed when locked
     if (state.mode === "locked") {
-      document.title = "TRUTH OS — Personal Research & Vault Shell";
+      document.title = "J·MOS — Personal Macro, Alpha & Life OS";
       container.innerHTML = renderLockedView();
       return;
     }
 
     if (state.activeTab === "thoughts") {
-      document.title = "생각 · 참고 · 영구노트 · TRUTH OS";
+      document.title = "💡 생각 · 참고 · 영구노트 · J·MOS";
       container.innerHTML = renderThoughtsView();
     } else if (state.activeTab === "investing") {
-      document.title = "투자 & LLM 위키 · TRUTH OS";
+      document.title = "볼트 6종목 · LLM 위키 · J·MOS";
       container.innerHTML = renderInvestingView();
     } else if (state.activeTab === "explorer") {
       const curNote = state.byPath[state.currentNotePath];
-      document.title = curNote ? `${curNote.name} · TRUTH OS` : "전체 볼트 탐색기 · TRUTH OS";
+      document.title = curNote ? `${curNote.name} · J·MOS` : "📁 볼트 탐색기 · J·MOS";
       container.innerHTML = renderExplorerView();
       if (window.SIGMA_V2) {
         setTimeout(() => window.SIGMA_V2.mountGraphCanvas(state, openNote), 20);
       }
     } else {
       state.activeTab = "triage";
-      document.title = "TRUTH OS — Personal Research & Vault Shell";
+      document.title = "✦ 분류 · 삶의 OS · J·MOS";
       container.innerHTML = renderTriageView();
     }
   }
@@ -2137,7 +2166,7 @@
     const safeTitle = title.replace(/[\\/:*?"<>|]/g, "-").trim();
     const importance = opts.importance || "일반";
     const dateVal = opts.date || today;
-    const sourceVal = opts.source || "TRUTH OS 웹 수집함";
+    const sourceVal = opts.source || "J·MOS 웹 수집함";
     const summaryVal = opts.summary || "";
 
     if (kind === "thought_temp") {
@@ -2226,7 +2255,7 @@
 
     if (state.token) {
       showToast(`COMMITTING: ${payload.path}`);
-      await ghPutFile(payload.path, payload.content, `feat(inbox): add ${payload.path} via TRUTH OS Web`);
+      await ghPutFile(payload.path, payload.content, `feat(inbox): add ${payload.path} via J·MOS Web`);
       showToast(`OK — SAVED: ${payload.path}`);
     } else {
       showToast(`OK — SAVED: ${payload.path}`);
@@ -2540,8 +2569,24 @@
 
       const id = target.id;
       if (id === "brand-home") {
-        state.activeTab = "triage";
+        state.activeTab = "macro";
         renderAll();
+      } else if (id === "btn-open-capture" || id === "btn-triage-open-capture") {
+        if (window.JMOS && window.JMOS.openCaptureModal) {
+          window.JMOS.openCaptureModal(state.activeTab === "alpha" ? "sa" : (state.activeTab === "macro" ? "macro" : "thought"));
+        }
+      } else if (id === "btn-close-capture") {
+        document.getElementById("jmos-capture-modal")?.classList.remove("open");
+      } else if (id === "btn-jmos-settings") {
+        e.stopPropagation();
+        const pop = document.getElementById("jmos-settings-popover");
+        if (pop) {
+          const isOpen = pop.classList.toggle("open");
+          target.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        }
+      } else if (id === "btn-jmos-settings-close") {
+        document.getElementById("jmos-settings-popover")?.classList.remove("open");
+        document.getElementById("btn-jmos-settings")?.setAttribute("aria-expanded", "false");
       } else if (id === "btn-open-search") {
         openSearchModal("");
       } else if (id === "btn-close-search") {
@@ -2979,16 +3024,53 @@
       runSearch(e.target.value);
     });
 
+    document.addEventListener("click", (e) => {
+      const pop = document.getElementById("jmos-settings-popover");
+      if (pop && pop.classList.contains("open") && !e.target.closest(".jmos-pop-wrap")) {
+        pop.classList.remove("open");
+        document.getElementById("btn-jmos-settings")?.setAttribute("aria-expanded", "false");
+      }
+      if (e.target.id === "jmos-capture-modal") {
+        e.target.classList.remove("open");
+      }
+    });
+
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         openSearchModal("");
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        if (window.JMOS && window.JMOS.openCaptureModal) window.JMOS.openCaptureModal();
       } else if (e.key === "Escape") {
         document.getElementById("search-modal")?.classList.remove("open");
         document.getElementById("auth-modal")?.classList.remove("open");
+        document.getElementById("jmos-capture-modal")?.classList.remove("open");
+        document.getElementById("jmos-settings-popover")?.classList.remove("open");
       }
     });
   }
+
+  /* -------------------- J·MOS Research Bridge -------------------- */
+  window.__JMOS_VAULT__ = {
+    getState: () => state,
+    renderAll,
+    showToast,
+    esc,
+    todayStr,
+    openNote,
+    openAuthModal,
+    ghPutFile,
+    upsertNoteInMemory,
+    saveNewInboxNote,
+    parseFrontmatterJS,
+    serializeFrontmatterJS,
+    switchTab: (tabId) => {
+      state.activeTab = tabId;
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    },
+  };
 
   /* -------------------- Init -------------------- */
   function init() {
@@ -2998,8 +3080,27 @@
     document.documentElement.setAttribute("data-market", savedMarket);
     const mktBtn = document.getElementById("btn-market-toggle");
     if (mktBtn) mktBtn.textContent = `${savedMarket.toUpperCase()} ▲`;
+
+    // Support direct deep links: ?q=NVDA or #alpha/NVDA or #macro or #triage
+    try {
+      const qs = new URLSearchParams(window.location.search || "");
+      const qSym = (qs.get("q") || "").trim().toUpperCase();
+      const rawHash = (window.location.hash || "").replace(/^#/, "");
+      if (qSym) {
+        state.activeTab = "alpha";
+        window.__JMOS_INIT_TICKER__ = qSym;
+      } else if (rawHash.startsWith("alpha/")) {
+        state.activeTab = "alpha";
+        window.__JMOS_INIT_TICKER__ = decodeURIComponent(rawHash.slice(6)).toUpperCase();
+      } else if (["macro", "alpha", "triage", "thoughts", "explorer", "investing"].includes(rawHash)) {
+        state.activeTab = rawHash;
+      }
+    } catch (_) {}
+
     bindEvents();
-    loadVaultData();
+    loadVaultData().finally(() => {
+      window.dispatchEvent(new CustomEvent("jmos:vault-loaded"));
+    });
   }
 
   if (document.readyState === "loading") {

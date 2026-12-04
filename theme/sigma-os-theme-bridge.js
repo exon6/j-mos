@@ -78,6 +78,11 @@
     document.querySelectorAll('[data-set-glass]').forEach((b) => {
       b.classList.toggle('active', b.dataset.setGlass === cfg.glass);
     });
+    const quickThemeBtn = document.getElementById('btn-jmos-theme-toggle');
+    if (quickThemeBtn) {
+      quickThemeBtn.textContent = cfg.theme === 'dark' ? '☀' : '☾';
+      quickThemeBtn.title = cfg.theme === 'dark' ? '화이트 테마로 전환' : '다크 테마로 전환';
+    }
 
     const dock = document.getElementById('sigma-v15-dock');
     if (!dock) return;
@@ -120,7 +125,7 @@
     if (document.getElementById('sigma-v15-dock')) return;
     const dock = document.createElement('div');
     dock.id = 'sigma-v15-dock';
-    dock.setAttribute('aria-label', 'TRUTH OS v15.12 셰이더 및 펄스 컨트롤');
+    dock.setAttribute('aria-label', 'J·MOS 셰이더 및 펄스 컨트롤');
     dock.innerHTML = `
       <button class="dk-btn active" type="button" data-dk="toggle" title="셰이더 독 접기/펼치기">✦</button>
       <span class="dk-extra" data-dk-shader-wrap style="display:inline-flex; gap:3px;">
@@ -158,6 +163,12 @@
 
   function bindHeaderControls() {
     document.addEventListener('click', (e) => {
+      const quickT = e.target.closest('#btn-jmos-theme-toggle');
+      if (quickT) {
+        cfg.theme = cfg.theme === 'dark' ? 'light' : 'dark';
+        apply();
+        return;
+      }
       const t = e.target.closest('[data-set-theme],[data-set-glass]');
       if (!t) return;
       if (t.dataset.setTheme) {
