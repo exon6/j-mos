@@ -86,6 +86,17 @@
     '연준', '금리', '인플레', '고용', '실업', '국채', '관세', '유가', '경기', '나스닥', '물가',
   ];
 
+  function resolveInitialTicker() {
+    if (window.__JMOS_INIT_TICKER__) return String(window.__JMOS_INIT_TICKER__).toUpperCase();
+    try {
+      const q = new URLSearchParams(window.location.search || '').get('q');
+      if (q && q.trim()) return q.trim().toUpperCase();
+      const h = (window.location.hash || '').replace(/^#/, '');
+      if (h.startsWith('alpha/')) return decodeURIComponent(h.slice(6)).trim().toUpperCase();
+    } catch (_) {}
+    return 'NVDA';
+  }
+
   const JSTATE = {
     loaded: false,
     loading: false,
@@ -102,7 +113,7 @@
     dcfCustom: loadJsonLS(LS_KEYS.dcfCustom, {}),
     macroVerdict: localStorage.getItem(LS_KEYS.macroNote) || '',
     syncQueue: loadJsonLS(LS_KEYS.syncQueue, []),
-    activeTicker: window.__JMOS_INIT_TICKER__ || 'NVDA',
+    activeTicker: resolveInitialTicker(),
     followFilter: 'ALL',         // ALL | core | watch | gem
     chartMode: 'tradingview',    // tradingview | anchor
     newsScope: 'ticker',         // ticker | followed | upgrades
@@ -1029,13 +1040,29 @@
     const host = document.getElementById('jmos-tv-host');
     if (!host) return;
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    const tvSym = sym === 'BTC-USD' ? 'BINANCE:BTCUSDT' : sym;
-    host.innerHTML = `<div class="tradingview-widget-container" style="height:360px;width:100%;"><div class="tradingview-widget-container__widget" style="height:360px;width:100%;"></div></div>`;
+    const rawSym = String(sym || 'NVDA').toUpperCase();
+    const tvSym = rawSym === 'BTC-USD' ? 'BINANCE:BTCUSDT' : rawSym.replace('-', '.');
+    host.innerHTML = '';
+
+    const outer = document.createElement('div');
+    outer.className = 'tradingview-widget-container';
+    outer.style.height = '100%';
+    outer.style.width = '100%';
+
+    const widgetDiv = document.createElement('div');
+    widgetDiv.className = 'tradingview-widget-container__widget';
+    widgetDiv.style.height = '100%';
+    widgetDiv.style.width = '100%';
+    outer.appendChild(widgetDiv);
+
     const script = document.createElement('script');
+    script.type = 'text/javascript';
     script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
     script.async = true;
     script.textContent = JSON.stringify({
       autosize: true,
+      width: '100%',
+      height: '100%',
       symbol: tvSym,
       interval: 'D',
       timezone: 'Asia/Seoul',
@@ -1044,9 +1071,13 @@
       locale: 'kr',
       allow_symbol_change: true,
       calendar: false,
+      hide_top_toolbar: false,
+      hide_legend: false,
+      save_image: false,
       support_host: 'https://www.tradingview.com',
     });
-    host.querySelector('.tradingview-widget-container').appendChild(script);
+    outer.appendChild(script);
+    host.appendChild(outer);
   }
 
   function buildIvStudyInterpretation(sg, snapRow) {
@@ -1858,6 +1889,19 @@
     mergeVaultStocksIntoFollows();
     ensureCoreData();
   });
+
+  // Sync TradingView chart theme automatically when Dark/Light theme changes
+  let lastTvTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+  new MutationObserver(() => {
+    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    if (cur !== lastTvTheme) {
+      lastTvTheme = cur;
+      const v = V();
+      if (v && v.getState().activeTab === 'alpha' && JSTATE.chartMode === 'tradingview' && document.getElementById('jmos-tv-host')) {
+        mountTradingViewWidget(JSTATE.activeTicker);
+      }
+    }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => ensureCoreData());
