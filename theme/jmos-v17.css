@@ -555,9 +555,9 @@ button.jmos-tape-item:hover {
   background: rgba(124, 58, 237, 0.09);
 }
 
-/* Mobile 5-Tab Bar & Responsive */
+/* Mobile 4-Tab Bar & Responsive */
 .jmos-mobile-nav {
-  grid-template-columns: repeat(5, 1fr) !important;
+  grid-template-columns: repeat(4, 1fr) !important;
 }
 @media (max-width: 1080px) {
   .jmos-alpha-shell {
@@ -878,6 +878,212 @@ button.jmos-tape-item:hover {
 #toast {
   bottom: 66px !important;
   z-index: 220 !important;
+}
+
+/* =========================================================================
+   J·MOS v19.0 Unified 4-Tab Investment Dashboard & Redesigned Life OS Styles
+========================================================================= */
+.jmos-invest-subbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+}
+.jmos-subtab-btn {
+  flex: 1 1 auto;
+  min-width: 120px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+.jmos-subtab-btn:hover {
+  color: var(--ink-1);
+  background: var(--glass-hover);
+}
+.jmos-subtab-btn.is-active {
+  color: #FFFFFF;
+  background: linear-gradient(125deg, #7C3AED, #6366F1);
+  border-color: rgba(192, 132, 252, 0.55);
+  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.35);
+}
+.jmos-vault-desk-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(167, 139, 250, 0.38);
+  background: rgba(124, 58, 237, 0.06);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.jmos-ov-news-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.2px;
+  color: var(--ink-1);
+  text-decoration: none;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.jmos-ov-news-row:hover {
+  background: var(--glass-hover);
+  color: var(--brand-bright);
+}
+.jmos-ov-stocks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(192px, 1fr));
+  gap: 9px;
+}
+.jmos-ov-stock-card {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  color: var(--ink-1);
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.14s ease, background 0.14s ease;
+}
+.jmos-ov-stock-card:hover {
+  border-color: var(--brand-bright);
+  background: var(--glass-hover);
+  transform: translateY(-1px);
+}
+
+/* Pure Life Home & Thoughts Studio & Vault Explorer v19 */
+.jmos-life-hero {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.14), rgba(56, 189, 248, 0.06)) !important;
+}
+.jmos-fleeting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+}
+.jmos-serendipity-card {
+  padding: 13px 16px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(192, 132, 252, 0.36);
+  background: linear-gradient(125deg, rgba(124, 58, 237, 0.12), rgba(52, 211, 153, 0.06));
+}
+.jmos-tag-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  color: var(--ink-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+.jmos-tag-pill:hover,
+.jmos-tag-pill.is-active {
+  border-color: var(--brand-bright);
+  background: rgba(124, 58, 237, 0.22);
+  color: var(--ink-1);
+}
+.jmos-thought-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.14s ease, background 0.14s ease;
+}
+.jmos-thought-card:hover {
+  border-color: var(--brand-bright);
+  background: var(--glass-hover);
+  transform: translateY(-1px);
+}
+.jmos-recent-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  margin-bottom: 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+}
+.jmos-recent-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--glass-card);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.jmos-recent-chip:hover,
+.jmos-recent-chip.is-active {
+  border-color: var(--brand-bright);
+  color: var(--ink-1);
+  background: rgba(124, 58, 237, 0.2);
+}
+.jmos-toc-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  margin: 10px 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+}
+.jmos-toc-chip {
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--glass-card);
+  color: var(--ink-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+.jmos-toc-chip:hover {
+  border-color: var(--brand-bright);
+  color: var(--brand-bright);
+}
+
+@media (max-width: 768px) {
+  .jmos-invest-subbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jmos-subtab-btn {
+    min-width: 0;
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+  .jmos-ov-stocks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 768px) {

@@ -30,7 +30,8 @@
     themesIndex: {},
     conflicts: [],
     remoteShas: {},
-    activeTab: "macro",
+    activeTab: "invest",
+    investSubtab: "overview", // overview | macro | alpha | vault_desk
     thoughtFilter: "all",
     investingSubtab: "valuation",
     hubTicker: "",
@@ -867,46 +868,9 @@
   function renderStatsStrip() {
     const container = document.getElementById("stats-container");
     if (!container) return;
-    if (state.mode === "locked" || state.activeTab === "macro" || state.activeTab === "alpha") {
-      container.innerHTML = "";
-      return;
-    }
-    const thoughts = state.notes.filter((n) => n.props.kind === "생각");
-    const tempThoughts = thoughts.filter((n) => !n.props.stage || n.props.stage === "임시");
-    const permThoughts = thoughts.filter((n) => n.props.stage === "영구");
-    const refs = state.notes.filter((n) => n.props.kind === "참고");
-    const stocks = state.notes.filter((n) => n.folder === "6. Resources/Stocks");
-    const wikiCount = state.notes.filter((n) => n.top_folder === "9. Wiki").length;
-    const pendingClippings = state.notes.filter((n) => n.top_folder === "Clippings" && !n.has_source_backlink).length;
-    const openTasks = state.notes.filter((n) => (n.top_folder === "5. Tasks" || n.props.entity === "할일") && n.props.done !== true).length;
-
-    container.innerHTML = `
-      <div class="ob-stat" data-jump-tab="explorer">
-        <span class="ob-stat__label"><span class="stat-en">VAULT NOTES · </span>전체 노트</span>
-        <span class="ob-stat__value">${state.notes.length}</span>
-        <span class="ob-stat__sub">10 FOLDERS · PRIVATE SYNC</span>
-      </div>
-      <div class="ob-stat" data-jump-tab="thoughts" data-thought-filter="all">
-        <span class="ob-stat__label"><span class="stat-en">ZETTELKASTEN · </span>생각·참고</span>
-        <span class="ob-stat__value">${thoughts.length + refs.length}</span>
-        <span class="ob-stat__sub">PERM ${permThoughts.length} · TEMP ${tempThoughts.length} · REF ${refs.length}</span>
-      </div>
-      <div class="ob-stat" data-jump-tab="investing" data-inv-sub="stocks" data-pulse-color="prism">
-        <span class="ob-stat__label"><span class="stat-en">CORE HOLDINGS · </span>보유종목</span>
-        <span class="ob-stat__value">${stocks.length}</span>
-        <span class="ob-stat__sub">NVDA·AVGO·MRVL·GOOGL·ANT·SPCX</span>
-      </div>
-      <div class="ob-stat" data-jump-tab="investing" data-inv-sub="wiki">
-        <span class="ob-stat__label"><span class="stat-en">LLM WIKI · </span>위키·콜</span>
-        <span class="ob-stat__value">${wikiCount}</span>
-        <span class="ob-stat__sub">48 CALLS/EVENTS · 75 SEC FILINGS</span>
-      </div>
-      <div class="ob-stat" data-jump-tab="triage">
-        <span class="ob-stat__label"><span class="stat-en">ACTIVE TASKS · </span>할일·클립</span>
-        <span class="ob-stat__value">${openTasks}</span>
-        <span class="ob-stat__sub">INGEST PENDING: ${pendingClippings} CLIPS</span>
-      </div>
-    `;
+    // v19: Each tab renders its own clean purpose-built header KPIs (zero duplicate clutter)
+    container.innerHTML = "";
+    return;
   }
 
   function renderLockedView() {
@@ -2082,33 +2046,47 @@
     `;
   }
 
+  function normalizeTabRoute(tabId) {
+    if (tabId === "macro") {
+      state.activeTab = "invest";
+      state.investSubtab = "macro";
+    } else if (tabId === "alpha") {
+      state.activeTab = "invest";
+      state.investSubtab = "alpha";
+    } else if (tabId === "investing") {
+      state.activeTab = "invest";
+      state.investSubtab = "vault_desk";
+    } else if (tabId === "invest") {
+      state.activeTab = "invest";
+    } else if (["triage", "thoughts", "explorer"].includes(tabId)) {
+      state.activeTab = tabId;
+    } else {
+      state.activeTab = "invest";
+    }
+  }
+
   function renderAll() {
     renderStatsStrip();
+    const isInvestFamily = ["invest", "macro", "alpha", "investing"].includes(state.activeTab);
+    if (isInvestFamily && state.activeTab !== "invest") {
+      normalizeTabRoute(state.activeTab);
+    }
     document.querySelectorAll(".ob-nav__link, .mobile-bottom-nav__btn").forEach((btn) => {
       btn.classList.toggle("is-active", btn.getAttribute("data-tab") === state.activeTab);
     });
     const container = document.getElementById("view-container");
     if (!container) return;
 
-    // Priority 1 & 2: Macro Analysis Hub & Followed/Leading Stocks Workbench ALWAYS render immediately
-    if (state.activeTab === "macro") {
-      document.title = "🌐 매크로 분석 허브 · J·MOS";
+    // 1. Unified Investment Dashboard (overview | macro | alpha | vault_desk)
+    if (state.activeTab === "invest") {
+      if (window.JMOS_V19 && typeof window.JMOS_V19.renderInvestDashboard === "function") {
+        window.JMOS_V19.renderInvestDashboard(container);
+        return;
+      }
       if (window.JMOS && typeof window.JMOS.renderMacroView === "function") {
         window.JMOS.renderMacroView(container);
-      } else {
-        container.innerHTML = `<div class="ob-card"><div class="ob-card__body">매크로 허브 모듈을 불러오는 중...</div></div>`;
+        return;
       }
-      return;
-    }
-
-    if (state.activeTab === "alpha") {
-      document.title = "🔬 종목 정밀 진단 · J·MOS";
-      if (window.JMOS && typeof window.JMOS.renderAlphaView === "function") {
-        window.JMOS.renderAlphaView(container);
-      } else {
-        container.innerHTML = `<div class="ob-card"><div class="ob-card__body">종목 진단 모듈을 불러오는 중...</div></div>`;
-      }
-      return;
     }
 
     // Private Obsidian Vault tabs remain 100% Zero-Data-Exposed when locked
@@ -2120,21 +2098,30 @@
 
     if (state.activeTab === "thoughts") {
       document.title = "💡 생각 · 참고 · 영구노트 · J·MOS";
-      container.innerHTML = renderThoughtsView();
-    } else if (state.activeTab === "investing") {
-      document.title = "볼트 6종목 · LLM 위키 · J·MOS";
-      container.innerHTML = renderInvestingView();
+      if (window.JMOS_V19 && typeof window.JMOS_V19.renderThoughtsV19View === "function") {
+        window.JMOS_V19.renderThoughtsV19View(container);
+      } else {
+        container.innerHTML = renderThoughtsView();
+      }
     } else if (state.activeTab === "explorer") {
       const curNote = state.byPath[state.currentNotePath];
-      document.title = curNote ? `${curNote.name} · J·MOS` : "📁 볼트 탐색기 · J·MOS";
-      container.innerHTML = renderExplorerView();
+      document.title = curNote ? `${curNote.name} · J·MOS` : "📁 볼트 · 위키 · J·MOS";
+      if (window.JMOS_V19 && typeof window.JMOS_V19.renderExplorerV19View === "function") {
+        window.JMOS_V19.renderExplorerV19View(container);
+      } else {
+        container.innerHTML = renderExplorerView();
+      }
       if (window.SIGMA_V2) {
         setTimeout(() => window.SIGMA_V2.mountGraphCanvas(state, openNote), 20);
       }
     } else {
       state.activeTab = "triage";
-      document.title = "✦ 분류 · 삶의 OS · J·MOS";
-      container.innerHTML = renderTriageView();
+      document.title = "✦ 삶의 홈 · J·MOS";
+      if (window.JMOS_V19 && typeof window.JMOS_V19.renderLifeHomeView === "function") {
+        window.JMOS_V19.renderLifeHomeView(container);
+      } else {
+        container.innerHTML = renderTriageView();
+      }
     }
   }
 
@@ -2572,11 +2559,12 @@
 
       const id = target.id;
       if (id === "brand-home") {
-        state.activeTab = "macro";
+        state.activeTab = "invest";
+        state.investSubtab = "overview";
         renderAll();
       } else if (id === "btn-open-capture" || id === "btn-triage-open-capture") {
         if (window.JMOS && window.JMOS.openCaptureModal) {
-          window.JMOS.openCaptureModal(state.activeTab === "alpha" ? "sa" : (state.activeTab === "macro" ? "macro" : "thought"));
+          window.JMOS.openCaptureModal();
         }
       } else if (id === "btn-close-capture") {
         document.getElementById("jmos-capture-modal")?.classList.remove("open");
@@ -3074,8 +3062,24 @@
     parseFrontmatterJS,
     serializeFrontmatterJS,
     renderMarkdown,
+    renderLockedView,
+    renderValuationDeskPanel,
+    renderInvestingView,
+    renderConflictBanner,
+    evaluateBaseEmbed,
+    renderAuthorBadge,
+    formatPropVal,
+    noteLinkHTML,
+    encodeRepoPath,
+    ensureFullNoteBody,
     switchTab: (tabId) => {
-      state.activeTab = tabId;
+      normalizeTabRoute(tabId);
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    },
+    setInvestSubtab: (subId) => {
+      state.activeTab = "invest";
+      state.investSubtab = subId || "overview";
       renderAll();
       window.scrollTo({ top: 0, behavior: "auto" });
     },
@@ -3096,13 +3100,15 @@
       const qSym = (qs.get("q") || "").trim().toUpperCase();
       const rawHash = (window.location.hash || "").replace(/^#/, "");
       if (qSym) {
-        state.activeTab = "alpha";
+        state.activeTab = "invest";
+        state.investSubtab = "alpha";
         window.__JMOS_INIT_TICKER__ = qSym;
       } else if (rawHash.startsWith("alpha/")) {
-        state.activeTab = "alpha";
+        state.activeTab = "invest";
+        state.investSubtab = "alpha";
         window.__JMOS_INIT_TICKER__ = decodeURIComponent(rawHash.slice(6)).toUpperCase();
-      } else if (["macro", "alpha", "triage", "thoughts", "explorer", "investing"].includes(rawHash)) {
-        state.activeTab = rawHash;
+      } else if (["invest", "macro", "alpha", "triage", "thoughts", "explorer", "investing"].includes(rawHash)) {
+        normalizeTabRoute(rawHash);
       }
     } catch (_) {}
 

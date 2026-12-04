@@ -637,7 +637,7 @@
     if (tasks.length) {
       await Promise.all(tasks);
       const v = V();
-      if (v && v.getState().activeTab === 'macro') v.renderAll();
+      if (v && (v.getState().activeTab === 'invest' || v.getState().activeTab === 'macro')) v.renderAll();
     }
   }
 
@@ -1529,6 +1529,9 @@
     analyzeCaptureContent,
     // #3 QQQ/QLD/TQQQ Positioning & Backtest
     renderIndexPositioningDesk,
+    computeLiveIndexSignal,
+    ensureV18Data,
+    getPortfolio: () => V18.portfolio,
     setIndexStrategy,
     setBtPeriod,
     updatePortfolioInputs,

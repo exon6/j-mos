@@ -283,7 +283,7 @@
     }
     const v = V();
     renderLiveTickerTape();
-    if (v && (v.getState().activeTab === 'macro' || v.getState().activeTab === 'alpha')) {
+    if (v && (v.getState().activeTab === 'invest' || v.getState().activeTab === 'macro' || v.getState().activeTab === 'alpha')) {
       v.renderAll();
     }
     return true;
@@ -1158,7 +1158,8 @@
     if (!detail && JSTATE.loaded) {
       loadTickerDetail(sym).then((loaded) => {
         const v = V();
-        if (loaded && v && v.getState().activeTab === 'alpha' && JSTATE.activeTicker === sym) {
+        const isAlpha = v && (v.getState().activeTab === 'alpha' || (v.getState().activeTab === 'invest' && v.getState().investSubtab === 'alpha'));
+        if (loaded && isAlpha && JSTATE.activeTicker === sym) {
           v.renderAll();
         }
       });
@@ -1928,6 +1929,11 @@
       saveMacroClipRecord,
       saveSaClipRecord,
       computeCustomDcf,
+      computeQldGuard,
+      buildAnalogDialHtml,
+      getSuperGems,
+      renderVaultRibbon,
+      ensureCoreData,
       getAutoMacroNews,
       getUnifiedMacroClips,
       renderLiveTickerTape,
@@ -1953,7 +1959,8 @@
     if (cur !== lastTvTheme) {
       lastTvTheme = cur;
       const v = V();
-      if (v && v.getState().activeTab === 'alpha' && JSTATE.chartMode === 'tradingview' && document.getElementById('jmos-tv-host')) {
+      const isAlpha = v && (v.getState().activeTab === 'alpha' || (v.getState().activeTab === 'invest' && v.getState().investSubtab === 'alpha'));
+      if (isAlpha && JSTATE.chartMode === 'tradingview' && document.getElementById('jmos-tv-host')) {
         mountTradingViewWidget(JSTATE.activeTicker);
       }
     }
