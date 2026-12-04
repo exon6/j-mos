@@ -90,6 +90,8 @@
           <div class="jmos-pop-divider"></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
             <button class="ob-btn ob-btn--xs" id="btn-sync-now" type="button" data-pulse-color="prism">볼트 SYNC ↗</button>
+            <button class="ob-btn ob-btn--xs" type="button" onclick="document.getElementById('jmos-settings-popover').classList.remove('open'); window.JMOS_V18 && window.JMOS_V18.syncCloudStateNow();">☁ 설정 동기화</button>
+            <button class="ob-btn ob-btn--xs" type="button" onclick="document.getElementById('jmos-settings-popover').classList.remove('open'); window.JMOS_V18 && window.JMOS_V18.openPublicDeskModal();">🌐 공개 채널 관리</button>
             <button class="ob-btn ob-btn--xs" type="button" data-tab="investing" onclick="document.getElementById('jmos-settings-popover').classList.remove('open')">기존 6종목 위키</button>
             <a class="ob-btn ob-btn--xs" href="https://exon6.github.io/truthline/" target="_blank" rel="noopener" style="text-decoration:none;">TRUTHLINE 데이터 ↗</a>
           </div>
@@ -146,14 +148,25 @@
     </div>
   </footer>
 
-  <!-- Global Quick Capture & Web Clipping Modal (Life OS + Macro + Seeking Alpha) -->
-  <div class="modal-backdrop" id="jmos-capture-modal" role="dialog" aria-modal="true" aria-label="J·MOS 빠른 수집 및 웹 클리핑">
-    <div class="modal" style="max-width:680px;">
+  <!-- Global Quick Capture & AI Auto-Classify Modal -->
+  <div class="modal-backdrop" id="jmos-capture-modal" role="dialog" aria-modal="true" aria-label="J·MOS 초간단 빠른 수집 · AI 자동 분류">
+    <div class="modal" style="max-width:660px;">
       <div class="modal-header">
-        <span>＋ J·MOS 빠른 수집 · 웹 클리핑 (Obsidian 볼트 직결)</span>
+        <span>＋ J·MOS 초간단 수집함 · AI 자동 분류 (Obsidian 볼트 직결)</span>
         <button class="ob-btn ob-btn--xs" id="btn-close-capture">CLOSE [ESC]</button>
       </div>
       <div class="modal-body" id="jmos-capture-body"></div>
+    </div>
+  </div>
+
+  <!-- Curated Public Research Channel Manager (publish: true) -->
+  <div class="modal-backdrop" id="jmos-public-modal" role="dialog" aria-modal="true" aria-label="J·MOS 선별 공개 리서치 채널 관리">
+    <div class="modal" style="max-width:760px;">
+      <div class="modal-header">
+        <span>🌐 J·MOS Public Desk · 선별 공개 리서치 채널 (publish: true)</span>
+        <button class="ob-btn ob-btn--xs" onclick="document.getElementById('jmos-public-modal').classList.remove('open')">CLOSE [ESC]</button>
+      </div>
+      <div class="modal-body" id="jmos-public-body"></div>
     </div>
   </div>
 
@@ -186,6 +199,7 @@
   <script src="v2.js"></script>
   <script src="app.js"></script>
   <script src="jmos-research.js"></script>
+  <script src="jmos-v18.js"></script>
   <script src="./theme/nebula-engine.js"></script>
   <script src="./theme/sigma-os-theme-bridge.js"></script>
 </body>

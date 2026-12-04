@@ -715,6 +715,7 @@
     const hasVaultMacro = v && v.getState().byPath && v.getState().byPath['10. Equity Desk/01_Macro_Desk/US_Macro_Pulse.md'];
     const hasVaultSnap = v && v.getState().byPath && v.getState().byPath['9. Wiki/매크로 스냅샷.md'];
     renderLiveTickerTape();
+    const v18 = window.JMOS_V18 || null;
 
     const vixScore = guard.vix != null ? Math.max(5, Math.min(95, 100 - (guard.vix - 10) * 3.8)) : 65;
     const spreadScore = guard.spread != null ? Math.max(5, Math.min(95, 50 + guard.spread * 35)) : 55;
@@ -729,6 +730,8 @@
 
     container.innerHTML = `
       ${renderVaultRibbon()}
+      ${v18 && v18.renderCloudStatusRibbon ? v18.renderCloudStatusRibbon() : ''}
+      ${v18 && v18.renderMorningBriefing ? v18.renderMorningBriefing(macro, guard) : ''}
 
       <!-- 1. Macro Hero + 4 Analog Needle Dials + QLD Core Position Guard -->
       <section class="jmos-macro-hero">
@@ -787,6 +790,9 @@
           </div>
         </div>
       </section>
+
+      <!-- 1.5. QQQ · QLD · TQQQ Dynamic Positioning, Daily ₩120k DCA & 16.8y/27y Backtest Desk (v18 #3) -->
+      ${v18 && v18.renderIndexPositioningDesk ? v18.renderIndexPositioningDesk(macro, guard) : ''}
 
       <!-- 2. CORE PRIORITY: Unified Macro News (My Clipped Macro News + Auto Major Macro News) -->
       <section class="grid-2" style="margin-top:16px;align-items:start;">
@@ -924,6 +930,8 @@
           </div>
         </div>
       </section>
+
+      ${v18 && v18.renderRelatedVaultThoughts ? v18.renderRelatedVaultThoughts('MACRO') : ''}
     `;
   }
 
@@ -1400,6 +1408,7 @@
                       <span style="color:#38BDF8;">● 월가 ${fmtPx(wallTgt)}</span>
                     </div>
                   </div>
+                  ${window.JMOS_V18 && window.JMOS_V18.renderDcfProAddon ? window.JMOS_V18.renderDcfProAddon(sym, snapRow, detail, dcf) : ''}
                 ` : `<div class="muted" style="padding:18px 4px;font-size:12.5px;line-height:1.6;">
                   <strong>${esc(sym)}</strong>은(는) ETF·크립토 또는 전통 현금흐름 DCF 미산출 종목입니다.<br/>
                   ${sym === 'QLD' ? 'QLD는 코어 벤치마크(나스닥100 2배)로, 상단 매크로 허브의 <strong>QLD 코어 비중 가드</strong>와 우측 변동성/앵커 지표를 기준으로 비중을 조절합니다.' : `월가 평균 목표가 ${fmtPx(wallTgt)} 및 우측 내재변동성·듀얼 앵커 지표를 참고하세요.`}
@@ -1498,9 +1507,15 @@
                     </div>
                     <textarea id="jmos-th-thesis" class="textarea" style="min-height:80px;font-size:12.5px;margin-bottom:6px;" placeholder="내 투자 가설: 왜 QLD 대신/추가로 이 종목을 보유·매수하는가? (다모다란 가정·핵심 해자·촉매)"></textarea>
                     <textarea id="jmos-th-falsif" class="textarea" style="min-height:60px;font-size:12.5px;" placeholder="가설 기각 조건 (Falsification): 어떤 수치·이벤트가 깨지면 즉시 매도할 것인가?"></textarea>
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:6px;">
-                      <span class="ob-mono" style="font-size:10.5px;color:var(--ink-3);">YAML: publish: false (추후 공개 채널 확장 대비)</span>
-                      <button class="ob-btn ob-btn--primary ob-btn--sm" type="button" onclick="window.JMOS.submitStockThesis('${esc(sym)}')">💾 종목 판단 노트 볼트 저장</button>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:8px;">
+                      <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2);cursor:pointer;">
+                        <input type="checkbox" id="jmos-th-publish" />
+                        <span>🌐 선별 공개 허용 (<code class="ob-mono">publish: true</code>)</span>
+                      </label>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button class="ob-btn ob-btn--xs" type="button" onclick="window.JMOS_V18 && window.JMOS_V18.openPublicDeskModal()">공개 채널 관리</button>
+                        <button class="ob-btn ob-btn--primary ob-btn--sm" type="button" onclick="window.JMOS.submitStockThesis('${esc(sym)}')">💾 종목 판단 노트 볼트 저장</button>
+                      </div>
                     </div>
                   </div>
                 `}
@@ -1548,6 +1563,7 @@
               </div>
             </div>
           </div>
+          ${window.JMOS_V18 && window.JMOS_V18.renderRelatedVaultThoughts ? window.JMOS_V18.renderRelatedVaultThoughts(sym) : ''}
         </div>
       </div>
     `;
@@ -1559,6 +1575,10 @@
 
   // ---------- 5. Global Quick Capture Modal (Life OS + Macro + Seeking Alpha) ----------
   function openCaptureModal(defaultMode) {
+    if (window.JMOS_V18 && window.JMOS_V18.openSmartCaptureModal) {
+      window.JMOS_V18.openSmartCaptureModal(defaultMode);
+      return;
+    }
     if (defaultMode) JSTATE.captureMode = defaultMode;
     const modal = document.getElementById('jmos-capture-modal');
     if (!modal) return;
@@ -1696,6 +1716,7 @@
       if (!el) return;
       JSTATE.macroVerdict = el.value.trim();
       localStorage.setItem(LS_KEYS.macroNote, JSTATE.macroVerdict);
+      if (window.JMOS_V18 && window.JMOS_V18.scheduleCloudPush) window.JMOS_V18.scheduleCloudPush();
       toast('✓ 내 매크로 판정이 저장되었습니다.');
     },
     submitInlineMacroClip: async () => {
@@ -1742,6 +1763,7 @@
       if (!JSTATE.follows.some((f) => f.ticker === clean)) {
         JSTATE.follows.unshift({ ticker: clean, role: '관찰' });
         saveJsonLS(LS_KEYS.follows, JSTATE.follows);
+        if (window.JMOS_V18 && window.JMOS_V18.scheduleCloudPush) window.JMOS_V18.scheduleCloudPush();
       }
       JSTATE.activeTicker = clean;
       const v = V(); if (v) v.renderAll();
@@ -1755,6 +1777,7 @@
     removeFollow: (sym) => {
       JSTATE.follows = JSTATE.follows.filter((f) => f.ticker !== sym);
       saveJsonLS(LS_KEYS.follows, JSTATE.follows);
+      if (window.JMOS_V18 && window.JMOS_V18.scheduleCloudPush) window.JMOS_V18.scheduleCloudPush();
       if (JSTATE.activeTicker === sym) JSTATE.activeTicker = (JSTATE.follows[0] && JSTATE.follows[0].ticker) || 'NVDA';
       const v = V(); if (v) v.renderAll();
       toast(`${sym} 팔로우 해제됨`);
@@ -1764,6 +1787,7 @@
       if (!entry) return;
       entry.role = ROLE_CYCLE[(ROLE_CYCLE.indexOf(entry.role) + 1) % ROLE_CYCLE.length];
       saveJsonLS(LS_KEYS.follows, JSTATE.follows);
+      if (window.JMOS_V18 && window.JMOS_V18.scheduleCloudPush) window.JMOS_V18.scheduleCloudPush();
       const v = V(); if (v) v.renderAll();
     },
     setChartMode: (mode) => { JSTATE.chartMode = mode; const v = V(); if (v) v.renderAll(); },
@@ -1791,12 +1815,14 @@
     saveCustomDcf: (sym) => {
       window.JMOS.previewDcf(sym);
       saveJsonLS(LS_KEYS.dcfCustom, JSTATE.dcfCustom);
+      if (window.JMOS_V18 && window.JMOS_V18.scheduleCloudPush) window.JMOS_V18.scheduleCloudPush();
       toast(`✓ ${sym} 내 다모다란 DCF 가정 저장 완료`);
       const v = V(); if (v) v.renderAll();
     },
     resetCustomDcf: (sym) => {
       delete JSTATE.dcfCustom[sym];
       saveJsonLS(LS_KEYS.dcfCustom, JSTATE.dcfCustom);
+      if (window.JMOS_V18 && window.JMOS_V18.scheduleCloudPush) window.JMOS_V18.scheduleCloudPush();
       toast(`${sym} DCF 가정 초기화됨`);
       const v = V(); if (v) v.renderAll();
     },
@@ -1834,6 +1860,7 @@
       const target = document.getElementById('jmos-th-target')?.value || '';
       const thesis = document.getElementById('jmos-th-thesis')?.value.trim() || '';
       const falsif = document.getElementById('jmos-th-falsif')?.value.trim() || '';
+      const isPub = Boolean(document.getElementById('jmos-th-publish')?.checked);
       if (!thesis) { toast('핵심 투자 가설을 입력해 주세요.'); return; }
       const dt = todayStr();
       const dcf = computeCustomDcf(sym, getSnapMap()[sym], JSTATE.detailCache[sym]);
@@ -1848,7 +1875,7 @@
         dcf_wacc: dcf.wacc,
         thesis: thesis.slice(0, 140),
         updated: dt,
-        publish: false,
+        publish: isPub,
       };
       const body = `## 1. QLD 대비 투자 가설 (${action})\n${thesis}\n\n## 2. 내 다모다란 DCF 가정\n- 목표 적정가: ${props.my_target || '—'}\n- 5년 성장률: ${dcf.g}% · WACC: ${dcf.wacc}% · 영구성장률: ${dcf.termG}%\n\n## 3. 가설 기각 조건 (Falsification)\n${falsif || '- (기입 예정)'}\n`;
       const md = v && v.serializeFrontmatterJS ? v.serializeFrontmatterJS(props, body) : body;
@@ -1882,6 +1909,35 @@
         const fullBody = url ? `${body}\n\n- 출처: ${url}` : body;
         await v.saveNewInboxNote(kind, title, fullBody, { importance: imp, source: 'J·MOS 빠른 수집함' });
       }
+    },
+    _internal: {
+      JSTATE,
+      LS_KEYS,
+      KO_NAMES,
+      MACRO_KEYWORDS,
+      DATA_BASE,
+      WORKER_BASE,
+      saveJsonLS,
+      fetchJsonSafe,
+      getSnapMap,
+      v15SignalOf,
+      v15SigMeta,
+      brandLogoHtml,
+      renderSigIcon,
+      commitNoteToVaultOrQueue,
+      saveMacroClipRecord,
+      saveSaClipRecord,
+      computeCustomDcf,
+      getAutoMacroNews,
+      getUnifiedMacroClips,
+      renderLiveTickerTape,
+      esc,
+      fmtPx,
+      fmtPct,
+      todayStr,
+      nowKstStr,
+      sanitizeFilename,
+      toast,
     },
   };
 

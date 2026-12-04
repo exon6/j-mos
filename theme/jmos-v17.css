@@ -665,3 +665,234 @@ button.jmos-tape-item:hover {
     flex: 0 0 218px;
   }
 }
+
+/* =========================================================================
+   J·MOS v18.0 Upgrade Styles (All 7 Roadmap Enhancements)
+========================================================================= */
+.jmos-cloud-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(56, 189, 248, 0.06);
+}
+
+/* #2 Ultra-Simple 1-Box AI Capture */
+.jmos-smart-textarea {
+  min-height: 155px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  margin-bottom: 8px;
+}
+.jmos-dropzone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px dashed var(--border-strong);
+  background: var(--glass-surface);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.jmos-dropzone.is-drag {
+  border-color: var(--brand-bright);
+  background: rgba(124, 58, 237, 0.14);
+}
+.jmos-file-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.jmos-ai-preview {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid rgba(167, 139, 250, 0.32);
+  background: rgba(124, 58, 237, 0.08);
+}
+.jmos-smart-override {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.jmos-smart-override summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+/* #3 QQQ/QLD/TQQQ Index Positioning & Rebalancer */
+.jmos-dca-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.jmos-pf-inputs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.jmos-pf-inp-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* #4 Damodaran 3-Scenario & Textbook 10Y FCFF */
+.jmos-dcf-pro {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
+}
+.jmos-scen-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.jmos-scen-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  color: var(--ink-1);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.jmos-scen-card:hover {
+  border-color: var(--brand-bright);
+  background: var(--glass-hover);
+}
+.jmos-scen-card.is-mid {
+  border-color: rgba(167, 139, 250, 0.45);
+  background: rgba(124, 58, 237, 0.1);
+}
+
+/* #5 Morning 30-Second Briefing */
+.jmos-brief-card {
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  background: linear-gradient(125deg, rgba(124, 58, 237, 0.12), rgba(56, 189, 248, 0.06));
+  overflow: hidden;
+}
+.jmos-brief-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.jmos-brief-body {
+  padding: 0 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-top: 1px solid var(--divider);
+  padding-top: 10px;
+}
+.jmos-brief-row {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+.jmos-brief-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--glass-card);
+  color: var(--ink-1);
+  font-size: 11px;
+  cursor: pointer;
+}
+.jmos-brief-chip.is-lock { border-color: rgba(192, 132, 252, 0.65); color: var(--brand-bright); }
+.jmos-brief-chip.is-good { border-color: rgba(52, 211, 153, 0.5); color: var(--up); }
+.jmos-brief-chip.is-bad  { border-color: rgba(248, 113, 113, 0.5); color: var(--down); }
+.jmos-brief-chip.is-warn { border-color: rgba(251, 191, 36, 0.5); color: var(--warning); }
+
+/* #6 Related Vault Thoughts & Mobile Touch Markdown Toolbar */
+.jmos-related-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.jmos-related-card {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.jmos-related-card:hover {
+  border-color: var(--brand-bright);
+  background: var(--glass-hover);
+}
+.jmos-md-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 8px;
+  margin-bottom: 7px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  position: sticky;
+  top: 58px;
+  z-index: 10;
+}
+
+/* Crisp Non-Wrapping Quant & FCFF Tables + Toast Clearance Above Shader Dock */
+.jmos-bt-table th,
+.jmos-bt-table td,
+.jmos-fcff-table th,
+.jmos-fcff-table td {
+  white-space: nowrap !important;
+  padding: 6px 8px !important;
+}
+.jmos-bt-table td:first-child {
+  min-width: 196px;
+}
+.jmos-fcff-table th,
+.jmos-fcff-table td {
+  padding: 5px 6px !important;
+  font-size: 11px !important;
+}
+#toast {
+  bottom: 66px !important;
+  z-index: 220 !important;
+}
+
+@media (max-width: 768px) {
+  #toast {
+    bottom: 72px !important;
+  }
+  .jmos-dca-grid,
+  .jmos-pf-inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jmos-brief-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .jmos-scen-grid {
+    grid-template-columns: 1fr;
+  }
+}

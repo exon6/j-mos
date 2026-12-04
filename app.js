@@ -448,6 +448,7 @@
         loadedAny = true;
         if (badge) badge.textContent = `LIVE · ${state.notes.length} NOTES`;
         renderAll();
+        window.dispatchEvent(new CustomEvent("jmos:vault-loaded", { detail: { mode: "github" } }));
         return;
       } catch (err) {
         const msg = String(err && err.message ? err.message : err || "Unknown auth error");
@@ -2005,7 +2006,7 @@
       const fullRaw = serializeFrontmatterJS(note.props, note.body);
       readerBodyHtml = `
         <div style="margin-bottom:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <span class="ob-mono" style="font-size:12px;color:var(--muted);">EDIT MARKDOWN &amp; FRONTMATTER (## 원래 메모 보존 원칙 준수)</span>
             ${
               isTempThought
@@ -2013,6 +2014,7 @@
                 : ""
             }
           </div>
+          ${window.JMOS_V18 ? window.JMOS_V18.renderEditorToolbar(note) : ""}
           <textarea id="note-editor-textarea" class="textarea" style="min-height:460px;font-family:var(--font-mono);font-size:13px;">${esc(fullRaw)}</textarea>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
@@ -2060,6 +2062,7 @@
               <button class="ob-btn ob-btn--xs ${splitActive ? "ob-btn--ai" : ""}" id="btn-toggle-split" title="좌측 원문/위키 + 우측 생각/종목 노트 동시 비교·편집">
                 ${splitActive ? "CLOSE SPLIT [✕]" : "◨ SPLIT PANE · 좌우 분할 비교·편집"}
               </button>
+              ${note.props && note.props.publish === true ? `<span class="ob-badge ob-badge--low" title="선별 공개 채널(publish: true) 포함 노트">🌐 PUBLIC</span>` : ""}
               ${renderAuthorBadge(note)}
               ${
                 isClipping
@@ -3046,6 +3049,7 @@
         document.getElementById("search-modal")?.classList.remove("open");
         document.getElementById("auth-modal")?.classList.remove("open");
         document.getElementById("jmos-capture-modal")?.classList.remove("open");
+        document.getElementById("jmos-public-modal")?.classList.remove("open");
         document.getElementById("jmos-settings-popover")?.classList.remove("open");
       }
     });
@@ -3060,11 +3064,16 @@
     todayStr,
     openNote,
     openAuthModal,
+    ghGetFileRaw,
     ghPutFile,
+    ghPutFileBase64,
+    ghTriggerWorkflow,
+    bytesToB64,
     upsertNoteInMemory,
     saveNewInboxNote,
     parseFrontmatterJS,
     serializeFrontmatterJS,
+    renderMarkdown,
     switchTab: (tabId) => {
       state.activeTab = tabId;
       renderAll();
