@@ -192,6 +192,11 @@
       .slice(0, 72) || 'note';
   }
 
+  const CUSTOM_BRAND_LOGOS = {
+    ANT: 'https://www.google.com/s2/favicons?domain=anthropic.com&sz=128',
+    SPCX: 'https://www.google.com/s2/favicons?domain=spacex.com&sz=128',
+  };
+
   function brandLogoHtml(ticker, sizeClass = '') {
     const raw = String(ticker || 'JM').toUpperCase();
     const sym = raw === 'BTC-USD' ? 'BTC' : raw.replace(/[^A-Z0-9.-]/g, '');
@@ -199,8 +204,8 @@
     let h = 0;
     for (let i = 0; i < raw.length; i++) h = (h * 31 + raw.charCodeAt(i)) % palette.length;
     const bg = palette[Math.abs(h) % palette.length];
-    const mono = sym.slice(0, 3);
-    const url = `https://assets.parqet.com/logos/symbol/${encodeURIComponent(sym)}?format=svg`;
+    const mono = sym.slice(0, 4);
+    const url = CUSTOM_BRAND_LOGOS[sym] || `https://assets.parqet.com/logos/symbol/${encodeURIComponent(sym)}?format=svg`;
     return `<span class="brand-logo-tile ${sizeClass}" title="${esc(raw)}"><img src="${url}" alt="${esc(raw)}" loading="lazy" onerror="this.parentElement.classList.add('is-fallback')" /><span class="brand-logo-fallback" style="background:${bg};">${esc(mono)}</span></span>`;
   }
 

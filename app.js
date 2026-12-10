@@ -50,6 +50,31 @@
   };
 
   /* -------------------- Utilities -------------------- */
+  const TICKER_CUSTOM_LOGOS = {
+    ANT: "https://www.google.com/s2/favicons?domain=anthropic.com&sz=128",
+    SPCX: "https://www.google.com/s2/favicons?domain=spacex.com&sz=128",
+  };
+  const TICKER_FALLBACK_BG = {
+    NVDA: "#059669",
+    GOOGL: "#4F46E5",
+    AVGO: "#DC2626",
+    MSFT: "#2563EB",
+    MRVL: "#1D4ED8",
+    ANT: "#D97706",
+    SPCX: "#7C3AED",
+  };
+
+  function renderTickerLogoHtml(ticker, opts = {}) {
+    const sym = String(ticker || "JM").toUpperCase().replace(/[^A-Z0-9.-]/g, "");
+    const sizeCls = opts.sizeClass || "val-logo-tile";
+    const url = TICKER_CUSTOM_LOGOS[sym] || `https://assets.parqet.com/logos/symbol/${encodeURIComponent(sym)}?format=svg`;
+    const bg = TICKER_FALLBACK_BG[sym] || "#6D28D9";
+    const extraAttr = opts.cockpit
+      ? ` data-cockpit-ticker="${esc(sym)}" style="cursor:pointer;" title="${esc(sym)} 1화면 볼트 코크핏 열기"`
+      : ` title="${esc(sym)}"`;
+    return `<span class="brand-logo-tile ${sizeCls}" data-ticker="${esc(sym)}"${extraAttr}><img src="${url}" alt="${esc(sym)} 로고" loading="lazy" onerror="this.parentElement.classList.add('is-fallback')" /><span class="brand-logo-fallback" style="background:${bg};">${esc(sym.slice(0, 4))}</span></span>`;
+  }
+
   function esc(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -661,7 +686,7 @@
         rows.map((n) => {
           const tkr = String(n.props.ticker || n.name.split(" ")[0]);
           return [
-            `<div style="display:flex;align-items:center;gap:10px;"><span class="ob-ticker" data-ticker="${esc(tkr)}">${esc(tkr)}</span><div>${noteLinkHTML(n.path, n.name)}</div></div>`,
+            `<div style="display:flex;align-items:center;gap:10px;">${renderTickerLogoHtml(tkr, { sizeClass: "sm" })}<div><strong class="ob-mono" style="font-size:11.5px;margin-right:5px;">${esc(tkr)}</strong>${noteLinkHTML(n.path, n.name)}</div></div>`,
             esc(n.props.sector || "−"),
             `<span class="ob-mono">${esc(n.props.next_review || "−")}</span>`,
             esc(n.props.question || "−"),
@@ -1265,7 +1290,7 @@
       detailHtml = `
         <div class="ob-card" style="margin-top:14px;">
           <div class="ob-card__head">
-            <span><span class="ob-ticker">${esc(b.ticker)}</span> TICKER HUB · 연결 노트 총 ${b.total}건</span>
+            <span style="display:inline-flex;align-items:center;gap:8px;">${renderTickerLogoHtml(b.ticker, { sizeClass: "sm" })} <strong>${esc(b.ticker)}</strong> TICKER HUB · 연결 노트 총 ${b.total}건</span>
             <div style="display:flex;gap:6px;">
               ${b.stock_note ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(b.stock_note)}">투자 논리 →</button>` : ""}
               ${b.valuation_note ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(b.valuation_note)}">다모다란 밸류에이션 →</button>` : ""}
@@ -1534,13 +1559,14 @@
         return `
           <tr>
             <td>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span class="ob-ticker" data-ticker="${esc(r.ticker)}" data-cockpit-ticker="${esc(r.ticker)}" style="cursor:pointer;" title="${esc(r.ticker)} 1화면 볼트 코크핏 열기">${esc(r.ticker)}</span>
-                <div>
-                  <div style="font-weight:700;color:var(--ink);">
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${renderTickerLogoHtml(r.ticker, { sizeClass: "val-logo-tile", cockpit: true })}
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;color:var(--ink);">
+                    <span class="ob-mono" style="font-size:11.5px;font-weight:800;color:var(--ink-2);">${esc(r.ticker)}</span>
                     <a href="#" class="wikilink" data-note-path="${esc(r.note.path)}">${esc(r.company)}</a>
                   </div>
-                  <div class="ob-mono" style="font-size:10.5px;color:var(--muted);">
+                  <div class="ob-mono" style="font-size:10.5px;color:var(--muted);margin-top:2px;">
                     ${r.isHolding ? "보유 핵심" : "벤치마크"} · ${esc(r.sector)}
                   </div>
                 </div>
@@ -1820,7 +1846,8 @@
       <div class="ob-card ob-card--elevated" style="margin-bottom:14px;">
         <div class="ob-card__head">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="ob-ticker">${esc(ticker)}</span>
+            ${renderTickerLogoHtml(ticker, { sizeClass: "sm" })}
+            <strong class="ob-mono">${esc(ticker)}</strong>
             <strong>볼트 심층 1화면 코크핏 · SEC · DCF · 어닝콜 · 위키</strong>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1938,9 +1965,9 @@
           <article class="truth-thesis-card ${isCore ? "is-core" : ""}" data-pulse-color="${pulseColor}">
             <div class="truth-thesis-tier1">
               <div class="truth-thesis-title-wrap">
-                <span class="ob-ticker tl-logo-badge" data-ticker="${esc(ticker)}">${esc(ticker)}</span>
+                ${renderTickerLogoHtml(ticker, { sizeClass: "val-logo-tile" })}
                 <div style="min-width:0;">
-                  <div class="truth-thesis-name" title="${esc(s.name)}">${esc(s.name)}</div>
+                  <div class="truth-thesis-name" title="${esc(s.name)}"><span class="ob-mono" style="font-size:11.5px;margin-right:5px;color:var(--brand-bright);">${esc(ticker)}</span>${esc(s.name)}</div>
                   <div class="truth-thesis-sub">${esc(s.props.sector || "Core Research")} · Review ${esc(s.props.next_review || "—")}</div>
                 </div>
               </div>
