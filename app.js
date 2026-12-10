@@ -1,12 +1,9 @@
-/* SIGMA OS // ORDERBLOCK FINANCE TERMINAL (Vault Viewer + Built-in Inbox + Zero-Prompt Auto Login) */
+/* J·MOS // PERSONAL MACRO, ALPHA & LIFE OS (Private Obsidian Vault + Live Macro/Stock Workbench) */
 (function () {
   "use strict";
 
-  const JMOS_CFG = window.JMOS_CONFIG || {};
-  const REPO_DEFAULT = JMOS_CFG.VAULT_REPO || "exon6/obsidian-vault";
-  const SHELL_REPO = JMOS_CFG.WEB_REPO || "exon6/j-mos";
-  const AUTH_MODE = JMOS_CFG.AUTH_MODE || "open";
-  const FORCE_AUTH_UI = new URLSearchParams(window.location.search).get("auth") === "1";
+  const REPO_DEFAULT = "exon6/obsidian-vault";
+  const SHELL_REPO = "exon6/sigma-os";
   const STORAGE_KEYS = {
     theme: "sigma_web_theme_v2",
     market: "sigma_web_market",
@@ -24,22 +21,19 @@
     safeWriteMode: localStorage.getItem(STORAGE_KEYS.safeWrite) !== "false",
     cloudVaultEnc: null, // Loaded from ./auth-vault.json if present on GitHub Pages
     mode: "loading", // "local" | "github" | "locked"
+    lastAuthError: "",
     generatedAt: "",
     notes: [],
     byPath: {},
     byName: {},
     tickersIndex: {},
     themesIndex: {},
-    valuations: [],
-    macroPulse: null,
-    aliases: {},
-    filteredPublic: false,
     conflicts: [],
     remoteShas: {},
-    activeTab: "triage",
+    activeTab: "invest",
+    investSubtab: "overview", // overview | macro | alpha | vault_desk
     thoughtFilter: "all",
-    investingSubtab: "stocks",
-    cockpitTicker: "NVDA",
+    investingSubtab: "valuation",
     hubTicker: "",
     hubTheme: "",
     wikiFilter: "all",
@@ -338,10 +332,6 @@
     state.notes = data.notes || [];
     state.tickersIndex = data.tickers_index || {};
     state.themesIndex = data.themes_index || {};
-    state.valuations = data.valuations || [];
-    state.macroPulse = data.macro_pulse || null;
-    state.aliases = data.aliases || {};
-    state.filteredPublic = Boolean(data.filtered_public);
     state.conflicts = data.conflicts || [];
     state.byPath = {};
     state.byName = {};
@@ -415,27 +405,29 @@
 
   async function loadVaultData() {
     const badge = document.getElementById("connection-badge");
-    const authBtn = document.getElementById("btn-open-auth");
-    if (authBtn) {
-      authBtn.style.display = (AUTH_MODE === "private" || FORCE_AUTH_UI) ? "" : "none";
-    }
     if (badge) badge.textContent = "LOADING...";
 
-    // Load externalized earnings-series.json in parallel (non-blocking)
-    if (window.SIGMA_V2 && window.SIGMA_V2.loadExternalEarningsSeries) {
-      window.SIGMA_V2.loadExternalEarningsSeries().catch(() => {});
-    }
+    // 0. Check optional encrypted cloud vault backup (if present)
+    try {
+      const encRes = await fetch("./auth-vault.json", { cache: "no-store" });
+      if (encRes.ok) {
+        const encJson = await encRes.json();
+        if (encJson && encJson.ciphertext) {
+          state.cloudVaultEnc = JSON.stringify(encJson);
+        }
+      }
+    } catch (_) {}
 
     let loadedAny = false;
 
-    // 1. Instant Zero-Auth load from bundled ./vault-index.json (open mode) or local ../../.sigma-sync/vault-index.json
+    // 1. Load local ../../.sigma-sync/vault-index.json (when opened locally) or optional ./vault-index.json
     for (const candidate of ["./vault-index.json", "../../.sigma-sync/vault-index.json"]) {
       try {
         const res = await fetch(candidate, { cache: "no-store" });
         if (res.ok) {
           const parsed = await res.json();
           indexNotes(parsed);
-          state.mode = "open";
+          state.mode = "ready";
           loadedAny = true;
           if (badge) {
             badge.textContent = `LIVE · ${state.notes.length} NOTES`;
@@ -446,39 +438,42 @@
       } catch (_) {}
     }
 
-    // 2. Only call GitHub Private API when AUTH_MODE === "private" or user explicitly opted into ?auth=1
-    if ((AUTH_MODE === "private" || FORCE_AUTH_UI) && state.token) {
+    // 2. If GitHub token is configured, fetch latest private index directly from exon6/obsidian-vault
+    if (state.token) {
       try {
         const rawJson = await ghGetFileRaw(".sigma-sync/vault-index.json");
         const parsed = JSON.parse(rawJson);
         indexNotes(parsed);
         state.mode = "github";
+        state.lastAuthError = "";
         loadedAny = true;
-        if (badge) badge.textContent = `PRIVATE · ${state.notes.length} NOTES`;
+        if (badge) badge.textContent = `LIVE · ${state.notes.length} NOTES`;
         renderAll();
+        window.dispatchEvent(new CustomEvent("jmos:vault-loaded", { detail: { mode: "github" } }));
         return;
       } catch (err) {
-        if (!loadedAny) {
-          if (badge) badge.textContent = "AUTH ERROR";
-          showToast(err.message || "ERROR — 비공개 볼트 연결 실패");
-        }
+        const msg = String(err && err.message ? err.message : err || "Unknown auth error");
+        let hint = "";
+        if (msg.includes("(401)")) hint = " [토큰이 만료되었거나 오타가 있습니다]";
+        else if (msg.includes("(403)")) hint = " [Fine-grained PAT에 Contents: Read and write 권한이 필요합니다]";
+        else if (msg.includes("(404)")) hint = ` [PAT에 '${state.repo}' 저장소 접근 권한이 포함되어 있는지 확인하세요]`;
+        state.lastAuthError = `${msg}${hint}`;
+        if (badge) badge.textContent = "AUTH ERROR";
+        showToast(state.lastAuthError);
       }
     }
 
-    // 3. Only show Lock screen if AUTH_MODE === "private" (or no index exists at all)
+    // 3. No bundled index and no valid GitHub PAT -> show Private Vault Lock / Auth screen cleanly
     if (!loadedAny && state.notes.length === 0) {
-      if (AUTH_MODE === "private" || FORCE_AUTH_UI) {
-        state.mode = "locked";
-        if (badge) badge.textContent = "LOCKED · AUTH";
-      } else {
-        state.mode = "open";
-        if (badge) badge.textContent = "INDEX PENDING";
+      state.mode = "locked";
+      if (badge && badge.textContent === "LOADING...") {
+        badge.textContent = "LOCKED · AUTH";
       }
       renderAll();
       return;
     }
 
-    state.mode = loadedAny ? (state.mode || "open") : "ready";
+    state.mode = "ready";
     renderAll();
   }
 
@@ -533,7 +528,7 @@
           .filter((n) => n.top_folder === "Clippings" && !n.has_source_backlink)
           .sort((a, b) => a.ctime.localeCompare(b.ctime));
         return renderBaseTable(
-          `INGEST QUEUE // 위키 반영 대기 클리핑 (${rows.length})`,
+          `INGEST QUEUE · 위키 반영 대기 클리핑 (${rows.length})`,
           ["CLIPPING FILE (CLIPPINGS/)", "SOURCE", "CAPTURED", "AGE"],
           rows.map((n) => [
             noteLinkHTML(n.path, n.name),
@@ -547,7 +542,7 @@
         (n) => n.top_folder === "0. Inbox" && !n.props.entity && n.props.done !== true
       );
       return renderBaseTable(
-        `INBOX // 수집함 미분류 메모 (${rows.length})`,
+        `INBOX · 수집함 미분류 메모 (${rows.length})`,
         ["NOTE", "ENTITY", "BOX", "CAPTURED"],
         rows.map((n) => [
           noteLinkHTML(n.path, n.name),
@@ -587,7 +582,7 @@
       }
       rows.sort((a, b) => b.mtime.localeCompare(a.mtime));
       return renderBaseTable(
-        `ZETTELKASTEN // ${viewName || "자료"} (${rows.length})`,
+        `ZETTELKASTEN · ${viewName || "자료"} (${rows.length})`,
         ["NOTE", "STAGE / KIND", "SUMMARY", "UPDATED"],
         rows.map((n) => [
           noteLinkHTML(n.path, n.name),
@@ -607,7 +602,7 @@
       } else if (viewName === "관심") rows = pool.filter((n) => n.props.position === "관심");
       rows.sort((a, b) => String(a.props.next_review || "").localeCompare(String(b.props.next_review || "")));
       return renderBaseTable(
-        `CORE HOLDINGS // 종목 · ${viewName || "전체"} (${rows.length})`,
+        `CORE HOLDINGS · 종목 · ${viewName || "전체"} (${rows.length})`,
         ["TICKER / NOTE", "SECTOR", "NEXT REVIEW", "KEY QUESTION", "THESIS"],
         rows.map((n) => {
           const tkr = String(n.props.ticker || n.name.split(" ")[0]);
@@ -633,7 +628,7 @@
       else rows = pool.filter((n) => n.props.done !== true);
       rows.sort((a, b) => String(a.props.do_date || "9999").localeCompare(String(b.props.do_date || "9999")));
       return renderBaseTable(
-        `TASKS // 할 일 · ${viewName || "ACTIVE"} (${rows.length})`,
+        `TASKS · 할 일 · ${viewName || "ACTIVE"} (${rows.length})`,
         ["DONE", "TASK", "TYPE", "DO DATE", "TIME", "BOX / PROJECT"],
         rows.map((n) => [
           `<input type="checkbox" class="task-toggle" data-path="${esc(n.path)}" ${n.props.done === true ? "checked" : ""} title="완료 상태 토글" />`,
@@ -657,13 +652,13 @@
       if (viewName === "매매 기록") {
         const trades = linked.filter((n) => n.props.kind === "매매일지");
         return renderBaseTable(
-          `TRADES // 연결된 매매 기록 (${trades.length})`,
+          `TRADES · 연결된 매매 기록 (${trades.length})`,
           ["DATE", "NOTE", "SIDE", "REASON"],
           trades.map((n) => [`<span class="ob-mono">${esc(n.props.trade_date || n.ctime)}</span>`, noteLinkHTML(n.path, n.name), esc(n.props.side || "−"), esc(n.props.reason || "−")])
         );
       }
       return renderBaseTable(
-        `BACKLINKS & CONTEXT // 연결된 자료 · 위키 (${linked.length})`,
+        `BACKLINKS & CONTEXT · 연결된 자료 · 위키 (${linked.length})`,
         ["NOTE", "FOLDER", "TYPE", "SUMMARY"],
         linked.slice(0, 25).map((n) => [
           noteLinkHTML(n.path, n.name),
@@ -674,7 +669,7 @@
       );
     }
 
-    return `<div class="callout"><div class="callout-title">DATABASE VIEW // ${esc(baseSpec)}</div></div>`;
+    return `<div class="callout"><div class="callout-title">DATABASE VIEW · ${esc(baseSpec)}</div></div>`;
   }
 
   function renderBaseTable(title, headers, rows, emptyMsg = "NO RECORDS IN THIS VIEW.") {
@@ -731,7 +726,6 @@
       const line = lines[i];
 
       if (line.trim().startsWith("```")) {
-        const lang = line.trim().slice(3).trim().toLowerCase();
         const codeLines = [];
         i++;
         while (i < lines.length && !lines[i].trim().startsWith("```")) {
@@ -739,12 +733,7 @@
           i++;
         }
         i++;
-        const rawCode = codeLines.join("\n");
-        if (lang === "dataview" && window.JMOS_DESK) {
-          out.push(window.JMOS_DESK.renderDataviewFallback(rawCode, state, noteLinkHTML));
-        } else {
-          out.push(`<pre><code>${esc(rawCode)}</code></pre>`);
-        }
+        out.push(`<pre><code>${esc(codeLines.join("\n"))}</code></pre>`);
         continue;
       }
 
@@ -757,7 +746,7 @@
           const target = resolveNoteLink(spec);
           if (target) {
             out.push(`<div class="callout">
-              <div class="callout-title">EMBED // ${noteLinkHTML(target.path, target.name)}</div>
+              <div class="callout-title">EMBED · ${noteLinkHTML(target.path, target.name)}</div>
               <div style="font-size:13px;color:var(--muted);">${esc(target.props.summary || target.body.slice(0, 180))}</div>
             </div>`);
           }
@@ -879,67 +868,41 @@
   function renderStatsStrip() {
     const container = document.getElementById("stats-container");
     if (!container) return;
-    if (state.mode === "locked") {
-      container.innerHTML = "";
-      return;
-    }
-    const thoughts = state.notes.filter((n) => n.props.kind === "생각");
-    const tempThoughts = thoughts.filter((n) => !n.props.stage || n.props.stage === "임시");
-    const permThoughts = thoughts.filter((n) => n.props.stage === "영구");
-    const refs = state.notes.filter((n) => n.props.kind === "참고");
-    const stocks = state.notes.filter((n) => n.folder === "6. Resources/Stocks");
-    const wikiCount = state.notes.filter((n) => n.top_folder === "9. Wiki").length;
-    const pendingClippings = state.notes.filter((n) => n.top_folder === "Clippings" && !n.has_source_backlink).length;
-    const openTasks = state.notes.filter((n) => (n.top_folder === "5. Tasks" || n.props.entity === "할일") && n.props.done !== true).length;
-
-    container.innerHTML = `
-      <div class="ob-stat" data-jump-tab="explorer">
-        <span class="ob-stat__label"><span class="stat-en">J·MOS VAULT // </span>전체 노트</span>
-        <span class="ob-stat__value">${state.notes.length}</span>
-        <span class="ob-stat__sub">${state.filteredPublic ? "RESEARCH OPEN MODE · ZERO AUTH" : "FULL VAULT · GDRIVE SYNC"}</span>
-      </div>
-      <div class="ob-stat" data-jump-tab="thoughts" data-thought-filter="all">
-        <span class="ob-stat__label"><span class="stat-en">ZETTELKASTEN // </span>생각·참고</span>
-        <span class="ob-stat__value">${thoughts.length + refs.length}</span>
-        <span class="ob-stat__sub">PERM ${permThoughts.length} · TEMP ${tempThoughts.length} · REF ${refs.length}</span>
-      </div>
-      <div class="ob-stat" data-jump-tab="investing" data-inv-sub="stocks">
-        <span class="ob-stat__label"><span class="stat-en">CORE HOLDINGS // </span>보유종목</span>
-        <span class="ob-stat__value">${stocks.length}</span>
-        <span class="ob-stat__sub">NVDA·AVGO·MRVL·GOOGL·ANT·SPCX</span>
-      </div>
-      <div class="ob-stat" data-jump-tab="investing" data-inv-sub="wiki">
-        <span class="ob-stat__label"><span class="stat-en">LLM WIKI // </span>위키·콜</span>
-        <span class="ob-stat__value">${wikiCount}</span>
-        <span class="ob-stat__sub">48 CALLS/EVENTS · 75 SEC FILINGS</span>
-      </div>
-      <div class="ob-stat" data-jump-tab="triage">
-        <span class="ob-stat__label"><span class="stat-en">ACTIVE TASKS // </span>할일·클립</span>
-        <span class="ob-stat__value">${openTasks}</span>
-        <span class="ob-stat__sub">INGEST PENDING: ${pendingClippings} CLIPS</span>
-      </div>
-    `;
+    // v19: Each tab renders its own clean purpose-built header KPIs (zero duplicate clutter)
+    container.innerHTML = "";
+    return;
   }
 
   function renderLockedView() {
     const localEnc = localStorage.getItem(STORAGE_KEYS.tokenEnc);
     const hasAnyEnc = Boolean(localEnc || state.cloudVaultEnc);
     return `
-      <div class="ob-card ob-card--elevated" style="max-width:620px;margin:32px auto;">
+      <div class="ob-card ob-card--elevated" style="max-width:620px;margin:28px auto;">
         <div class="ob-card__head">
-          <span>PRIVATE VAULT LOCK // 비공개 시그마 OS 인증</span>
+          <span>PRIVATE VAULT LOCK · 비공개 J·MOS 볼트 인증</span>
           <span class="ob-badge ob-badge--yellow">ZERO DATA EXPOSED</span>
         </div>
         <div class="ob-card__body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+            <button type="button" class="ob-btn ob-btn--primary ob-btn--sm" data-tab="macro">🌐 볼트 없이 매크로 분석 먼저 열기 →</button>
+            <button type="button" class="ob-btn ob-btn--sm" data-tab="alpha">🔬 종목 정밀 진단 열기 →</button>
+          </div>
           <p style="color:var(--muted);margin-bottom:18px;">
             <strong>들어갈 때마다 PAT 토큰을 입력할 필요가 없습니다.</strong><br/>
             한 번만 연결해두면 이 기기(브라우저)에 자동 저장되어 <strong>다음부터는 주소만 열면 0.5초 만에 바로 볼트로 들어갑니다.</strong> 또한 나만의 간편 비밀번호로 클라우드 금고를 저장해두면 스마트폰이나 다른 PC에서도 긴 토큰 없이 비밀번호 한 줄로 즉시 연결됩니다.
           </p>
           ${
+            state.lastAuthError
+              ? `<div class="ob-block" style="padding:12px 14px;margin-bottom:16px;border:1px solid var(--sig-falsified-border, #dc2626);background:var(--sig-falsified-bg, rgba(217,56,58,0.08));border-radius:12px;font-size:12.5px;">
+                  <strong>AUTH ERROR (${esc(state.repo)}):</strong><br/>${esc(state.lastAuthError)}
+                </div>`
+              : ""
+          }
+          ${
             hasAnyEnc
-              ? `<div class="ob-block ob-tone-kelp" style="padding:18px;margin-bottom:20px;">
-                  <div style="font-family:var(--font-display);font-size:13px;text-transform:uppercase;margin-bottom:8px;">
-                    UNLOCK WITH PASSWORD // 간편 비밀번호로 즉시 입장 ${state.cloudVaultEnc ? "(모든 기기 클라우드 금고 활성)" : ""}
+              ? `<div class="ob-block ob-tone-kelp" style="padding:18px;margin-bottom:20px;border-radius:14px;">
+                  <div style="font-family:var(--font-sans);font-weight:700;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:8px;">
+                    UNLOCK WITH PASSWORD · 간편 비밀번호로 즉시 입장 ${state.cloudVaultEnc ? "(모든 기기 클라우드 금고 활성)" : ""}
                   </div>
                   <div class="form-row" style="margin-bottom:8px;">
                     <input type="password" id="unlock-pin-input" class="input" placeholder="설정한 간편 비밀번호 입력" style="flex:1;" />
@@ -952,9 +915,9 @@
                 </div>`
               : ""
           }
-          <div style="border-top:3px solid var(--frame);padding-top:16px;">
-            <div style="font-family:var(--font-display);font-size:13px;text-transform:uppercase;margin-bottom:8px;">
-              INITIAL SETUP // 최초 1회 GITHUB PAT 토큰 등록
+          <div style="border-top:1px solid var(--divider);padding-top:16px;">
+            <div style="font-family:var(--font-sans);font-weight:700;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:8px;">
+              INITIAL SETUP · 최초 1회 GITHUB PAT 토큰 등록
             </div>
             <input type="password" id="auth-pat-direct" class="input" placeholder="github_pat_... 또는 ghp_..." style="margin-bottom:10px;" />
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px;cursor:pointer;">
@@ -1041,7 +1004,7 @@
     return `
       <div class="ob-card" style="border-color:var(--down, #dc2626);margin-bottom:18px;">
         <div class="ob-card__head" style="background:rgba(220,38,38,0.08);">
-          <span>⚠ GOOGLE DRIVE SYNC CONFLICT (${state.conflicts.length}) // 동시 수정 충돌 감지</span>
+          <span>⚠ GOOGLE DRIVE SYNC CONFLICT (${state.conflicts.length}) · 동시 수정 충돌 감지</span>
           <span class="ob-badge ob-badge--down">ACTION REQUIRED</span>
         </div>
         <div class="ob-card__body">
@@ -1102,7 +1065,7 @@
     return `
       <div class="ob-card" style="margin-bottom:20px;">
         <div class="ob-card__head">
-          <span>RADAR // 복기 일정 · 위키 신선도 · Frontmatter 원클릭 분류</span>
+          <span>RADAR · 복기 일정 · 위키 신선도 · Frontmatter 원클릭 분류</span>
           <span class="ob-mono" style="font-size:11px;color:var(--muted);">SAFE WRITE: ${state.safeWriteMode ? "ON" : "OFF"}</span>
         </div>
         <div class="ob-card__body">
@@ -1203,7 +1166,7 @@
       detailHtml = `
         <div class="ob-card" style="margin-top:14px;">
           <div class="ob-card__head">
-            <span><span class="ob-ticker">${esc(b.ticker)}</span> TICKER HUB // 연결 노트 총 ${b.total}건</span>
+            <span><span class="ob-ticker">${esc(b.ticker)}</span> TICKER HUB · 연결 노트 총 ${b.total}건</span>
             <div style="display:flex;gap:6px;">
               ${b.stock_note ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(b.stock_note)}">투자 논리 →</button>` : ""}
               ${b.valuation_note ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(b.valuation_note)}">다모다란 밸류에이션 →</button>` : ""}
@@ -1223,7 +1186,7 @@
     } else if (state.hubTheme && state.themesIndex[state.hubTheme]) {
       const paths = state.themesIndex[state.hubTheme].filter((p) => state.byPath[p]);
       detailHtml = renderBaseTable(
-        `THEME HUB // ${state.hubTheme} (${paths.length})`,
+        `THEME HUB · ${state.hubTheme} (${paths.length})`,
         ["NOTE", "LAYER", "FOLDER", "UPDATED"],
         paths.map((p) => {
           const n = state.byPath[p];
@@ -1263,23 +1226,335 @@
     `;
   }
 
-  /* 1. Home / Research Command Center View */
+  /* -------------------- Valuation & Global Macro Desk Panel -------------------- */
+  function getValuationRows() {
+    return state.notes
+      .filter((n) => n.props && n.props.type === "valuation" && n.props.ticker)
+      .map((n) => {
+        const tkr = String(n.props.ticker || "").toUpperCase();
+        const cur = Number(n.props.current_price) || 0;
+        const iv = Number(n.props.intrinsic_value) || 0;
+        const p25 = Number(n.props.mc_p25) || iv * 0.85;
+        const p75 = Number(n.props.mc_p75) || iv * 1.15;
+        const mos = Number(n.props.mos_pct);
+        const prob = Number(n.props.prob_undervalued);
+        const wacc = Number(n.props.wacc_init);
+        const isHolding = Boolean(state.byPath[`6. Resources/Stocks/${tkr} 투자 논리.md`]);
+        return {
+          note: n,
+          ticker: tkr,
+          company: String(n.props.company || tkr),
+          sector: String(n.props.sector || "−"),
+          model: String(n.props.model || "FCFF Ginzu"),
+          cur,
+          iv,
+          p25,
+          p75,
+          mos: Number.isFinite(mos) ? mos : 0,
+          prob: Number.isFinite(prob) ? prob : 0,
+          wacc: Number.isFinite(wacc) ? wacc : 0,
+          signal: String(n.props.signal || ""),
+          updated: String(n.props.updated || n.mtime || ""),
+          isHolding,
+          storyPath: state.byPath[`10. Equity Desk/03_Tickers/${tkr}/${tkr}_Story.md`]
+            ? `10. Equity Desk/03_Tickers/${tkr}/${tkr}_Story.md`
+            : "",
+          logPath: state.byPath[`10. Equity Desk/03_Tickers/${tkr}/${tkr}_Decision_Log.md`]
+            ? `10. Equity Desk/03_Tickers/${tkr}/${tkr}_Decision_Log.md`
+            : "",
+          thesisPath: state.byPath[`6. Resources/Stocks/${tkr} 투자 논리.md`]
+            ? `6. Resources/Stocks/${tkr} 투자 논리.md`
+            : "",
+        };
+      })
+      .sort((a, b) => b.mos - a.mos);
+  }
+
+  function getMacroPulseNote() {
+    return (
+      state.byPath["10. Equity Desk/01_Macro_Desk/US_Macro_Pulse.md"] ||
+      state.notes.find((n) => n.props && n.props.type === "macro_pulse") ||
+      null
+    );
+  }
+
+  function renderValuationSignalBadge(mos, prob) {
+    if (mos >= 20 && prob >= 70) return `<span class="ob-badge ob-badge--low">BUY · 안전마진</span>`;
+    if (mos >= 0) return `<span class="ob-badge ob-badge--warning">HOLD · 적정근접</span>`;
+    return `<span class="ob-badge ob-badge--down">PASS · 고평가</span>`;
+  }
+
+  function renderValuationRangeBar(cur, iv, p25, p75) {
+    const lo = Math.min(cur, p25, iv) * 0.85;
+    const hi = Math.max(cur, p75, iv) * 1.1;
+    const span = Math.max(hi - lo, 1);
+    const pct = (v) => Math.max(0, Math.min(100, ((v - lo) / span) * 100));
+    const leftBand = pct(p25);
+    const widthBand = Math.max(4, pct(p75) - leftBand);
+    const ivPos = pct(iv);
+    const curPos = pct(cur);
+    const isUnder = iv >= cur;
+    return `
+      <div class="val-range" title="파란 구간: 몬테카를로 P25~P75 ($${p25.toFixed(0)}~$${p75.toFixed(0)}) / 수직선: 현재가 $${cur.toFixed(2)} vs 내재가치 $${iv.toFixed(2)}">
+        <div class="val-range__track">
+          <div class="val-range__band" style="left:${leftBand.toFixed(1)}%;width:${widthBand.toFixed(1)}%;"></div>
+          <div class="val-range__iv" style="left:${ivPos.toFixed(1)}%;"></div>
+          <div class="val-range__pin ${isUnder ? "is-under" : ""}" style="left:${curPos.toFixed(1)}%;"></div>
+        </div>
+        <div class="val-range__labels">
+          <span>$${p25.toFixed(0)}</span>
+          <span>P25–P75</span>
+          <span>$${p75.toFixed(0)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderValuationModelGuide(openByDefault = false) {
+    return `
+      <details class="val-guide-details" ${openByDefault ? "open" : ""}>
+        <summary>
+          <span>MODEL ARCHITECTURE · 다모다란 FCFF 가치평가 &amp; 마틴센 3시장 거시 모델 한눈에 보기</span>
+          <span class="ob-mono" style="font-size:11px;color:var(--muted);">CLICK TO TOGGLE ▾</span>
+        </summary>
+        <div class="val-guide-body">
+          <div style="font-size:12.5px;color:var(--body);margin-bottom:10px;line-height:1.55;">
+            <strong>핵심 원리:</strong> 마틴센 3시장 거시 엔진(FRED 실시간)이 산출한 <strong>무위험이자율(Rf)</strong>과 <strong>스트레스 보정 위험프리미엄(ERP)</strong>이 <code>market_params.yaml</code>로 자동 전달되고, 다모다란 FCFF Ginzu 엔진이 SEC 10-K/10-Q/424B4 원문 수치로 전 종목 내재가치와 5,000회 몬테카를로 분포를 산출합니다. <em>(매매 판단은 사용자 결정)</em>
+          </div>
+          <div class="val-pipeline-grid">
+            <div class="val-pipeline-step">
+              <div class="val-pipeline-step__num">STEP 01 · MACRO → WACC BRIDGE</div>
+              <div class="val-pipeline-step__title">마틴센 3시장 거시 &amp; 자동 할인율</div>
+              <div class="val-pipeline-step__desc">재화·신용·외환 3시장과 대침체 스트레스 점수(0~100)를 진단해 Rf(미10Y)와 스트레스 보정 ERP(+0~1%p)를 전 종목 할인율에 자동 연동합니다.</div>
+            </div>
+            <div class="val-pipeline-step">
+              <div class="val-pipeline-step__num">STEP 02 · ACCOUNTING CLEANUP</div>
+              <div class="val-pipeline-step__title">R&amp;D 자산화 · SBC 엄격 반영</div>
+              <div class="val-pipeline-step__desc">과거 4~5년 R&amp;D를 연구자산으로 자본화해 진짜 영업이익을 산출하고, 주식기반보상(SBC)은 비용에서 빼지 않고 주주 부담으로 그대로 유지합니다.</div>
+            </div>
+            <div class="val-pipeline-step">
+              <div class="val-pipeline-step__num">STEP 03 · COST OF CAPITAL</div>
+              <div class="val-pipeline-step__title">상향식 베타 · 합성 신용등급 WACC</div>
+              <div class="val-pipeline-step__desc">업종 무부채 베타 + 부채비율로 자기자본비용을, 이자보상배율(ICR) 합성 신용등급으로 타인자본비용을 계산해 6~10년 차 성숙기 WACC로 수렴시킵니다.</div>
+            </div>
+            <div class="val-pipeline-step">
+              <div class="val-pipeline-step__num">STEP 04 · 10Y FCFF &amp; TERMINAL</div>
+              <div class="val-pipeline-step__title">10년 현금흐름 · 재투자 · 잔존가치</div>
+              <div class="val-pipeline-step__desc">3P(가능·타당·개연) 스토리 가정으로 10년 세후영업이익에서 매출증가분÷자본효율(Sales/Cap) 재투자를 차감하고, 성숙기 ROIC 기반 영구가치를 합산합니다.</div>
+            </div>
+            <div class="val-pipeline-step">
+              <div class="val-pipeline-step__num">STEP 05 · EQUITY BRIDGE</div>
+              <div class="val-pipeline-step__title">현금 · 비영업자산 · 부채 브리지</div>
+              <div class="val-pipeline-step__desc">영업가치(실패확률 반영) + 현금 + 비영업 지분투자(NVDA·GOOGL 등) − 총부채(리스 포함) − 스톡옵션을 보통주 수로 나눠 주당 내재가치를 도출합니다.</div>
+            </div>
+            <div class="val-pipeline-step">
+              <div class="val-pipeline-step__num">STEP 06 · MONTE CARLO 5,000x</div>
+              <div class="val-pipeline-step__title">확률 분포 &amp; 안전마진 시그널</div>
+              <div class="val-pipeline-step__desc">성장률·마진·자본효율·베타를 5,000회 시뮬레이션해 P25~P75 분포와 저평가확률을 계산합니다. <strong>BUY:</strong> MOS ≥ +20% &amp; 저평가확률 ≥ 70%.</div>
+            </div>
+          </div>
+        </div>
+      </details>
+    `;
+  }
+
+  function renderValuationDeskPanel(opts = {}) {
+    const compact = Boolean(opts.compact);
+    const rows = getValuationRows();
+    const macro = getMacroPulseNote();
+    if (!rows.length && !macro) return "";
+
+    const mp = macro ? macro.props || {} : {};
+    const regime = mp.regime || "−";
+    const asZone = String(mp.as_zone || "−").split("(")[0].trim();
+    const stressScore = mp.stress_score !== undefined ? Number(mp.stress_score) : null;
+    const stressLevel = mp.stress_level || "−";
+    const rfVal = mp.rf_us10y !== undefined ? `${Number(mp.rf_us10y).toFixed(2)}%` : "−";
+    const erpVal = mp.erp_recommended !== undefined ? `${Number(mp.erp_recommended).toFixed(2)}%` : "−";
+    const macroUpdated = mp.updated || (macro ? macro.mtime : "−");
+
+    const buyCount = rows.filter((r) => r.mos >= 20 && r.prob >= 70).length;
+    const holdCount = rows.filter((r) => r.mos >= 0 && !(r.mos >= 20 && r.prob >= 70)).length;
+
+    const regimeDot = String(regime).includes("골디락스")
+      ? "val-traffic-dot--green"
+      : String(regime).includes("스태그") || String(regime).includes("수축")
+        ? "val-traffic-dot--red"
+        : "val-traffic-dot--amber";
+    const stressDot =
+      stressScore !== null && stressScore >= 60
+        ? "val-traffic-dot--red"
+        : stressScore !== null && stressScore >= 30
+          ? "val-traffic-dot--amber"
+          : "val-traffic-dot--green";
+    const rfNum = mp.rf_us10y !== undefined ? Number(mp.rf_us10y) : null;
+    const rfDot =
+      rfNum !== null && rfNum >= 4.8
+        ? "val-traffic-dot--red"
+        : rfNum !== null && rfNum >= 4.2
+          ? "val-traffic-dot--amber"
+          : "val-traffic-dot--green";
+
+    const maxAbsMos = Math.max(50, ...rows.map((r) => Math.abs(r.mos)));
+    const mosBarChartHtml = !compact && rows.length
+      ? `
+        <div class="val-mos-chart">
+          <div class="val-mos-chart__head">
+            <span>MARGIN OF SAFETY RANKING · 안전마진 순위 분포 차트 (0% 기준선 대비 저평가/고평가 폭)</span>
+            <span style="color:var(--muted);">좌측(-고평가) ◀ 0% ▶ 우측(+안전마진)</span>
+          </div>
+          ${rows
+            .map((r) => {
+              const halfPct = Math.min(50, (Math.abs(r.mos) / maxAbsMos) * 50);
+              const left = r.mos >= 0 ? 50 : 50 - halfPct;
+              const fillCls = r.mos >= 20 ? "val-mos-fill--pos" : r.mos >= 0 ? "val-mos-fill--warn" : "val-mos-fill--neg";
+              const mosClr = r.mos >= 20 ? "var(--up)" : r.mos >= 0 ? "var(--warning)" : "var(--down)";
+              return `
+                <div class="val-mos-row">
+                  <button class="ob-btn ob-btn--xs" style="width:100%;justify-content:center;" data-note-path="${esc(r.note.path)}">${esc(r.ticker)}</button>
+                  <div class="val-mos-bar-wrap" title="${esc(r.ticker)}: 현재가 $${r.cur.toFixed(2)} vs 내재가치 $${r.iv.toFixed(2)} (MOS ${r.mos >= 0 ? "+" : ""}${r.mos.toFixed(1)}%)">
+                    <div class="val-mos-zero"></div>
+                    <div class="val-mos-fill ${fillCls}" style="left:${left.toFixed(1)}%;width:${Math.max(1.5, halfPct).toFixed(1)}%;"></div>
+                  </div>
+                  <span style="text-align:right;font-weight:700;color:${mosClr};">${r.mos >= 0 ? "+" : ""}${r.mos.toFixed(1)}%</span>
+                  <span style="text-align:right;color:var(--muted);">${r.prob.toFixed(0)}%</span>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `
+      : "";
+
+    const guideNotePath = "10. Equity Desk/02_Methodology/가치평가_및_거시경제_모델_가이드.md";
+
+    const tableRowsHtml = rows
+      .map((r) => {
+        const mosColor = r.mos >= 20 ? "var(--up)" : r.mos >= 0 ? "var(--warning)" : "var(--down)";
+        const mosStr = `${r.mos >= 0 ? "+" : ""}${r.mos.toFixed(1)}%`;
+        return `
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="ob-ticker" data-ticker="${esc(r.ticker)}">${esc(r.ticker)}</span>
+                <div>
+                  <div style="font-weight:700;color:var(--ink);">
+                    <a href="#" class="wikilink" data-note-path="${esc(r.note.path)}">${esc(r.company)}</a>
+                  </div>
+                  <div class="ob-mono" style="font-size:10.5px;color:var(--muted);">
+                    ${r.isHolding ? "보유 핵심" : "벤치마크"} · ${esc(r.sector)}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td class="ob-mono" style="font-weight:700;">$${r.cur.toFixed(2)}</td>
+            <td class="ob-mono" style="font-weight:700;color:var(--accent-ink);">$${r.iv.toFixed(2)}</td>
+            <td>${renderValuationRangeBar(r.cur, r.iv, r.p25, r.p75)}</td>
+            <td class="ob-mono" style="font-weight:700;color:${mosColor};">${mosStr}</td>
+            <td class="ob-mono">${r.prob.toFixed(1)}%</td>
+            ${compact ? "" : `<td class="ob-mono">${r.wacc.toFixed(2)}%</td>`}
+            <td>${renderValuationSignalBadge(r.mos, r.prob)}</td>
+            <td>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                <button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(r.note.path)}">DCF</button>
+                ${r.storyPath ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(r.storyPath)}">3P스토리</button>` : ""}
+                ${!compact && r.logPath ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(r.logPath)}">로그</button>` : ""}
+                ${!compact && r.thesisPath ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(r.thesisPath)}">투자논리</button>` : ""}
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="ob-card ${compact ? "" : "ob-card--elevated"}" style="margin-bottom:20px;">
+        <div class="ob-card__head">
+          <span>EQUITY &amp; MACRO DESK · 다모다란 가치평가 · 마틴센 3시장 거시 (${rows.length}종목 · BUY ${buyCount} · HOLD ${holdCount})</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${state.byPath[guideNotePath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(guideNotePath)}">모델 설명서 →</button>` : ""}
+            ${macro ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(macro.path)}">거시 리포트 →</button>` : ""}
+            ${
+              compact
+                ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-jump-tab="investing" data-inv-sub="valuation">상세 데스크 · 모델 가이드 →</button>`
+                : state.byPath["10. Equity Desk/04_Dashboards/US_Stock_Desk.md"]
+                  ? `<button class="ob-btn ob-btn--xs" data-note-path="10. Equity Desk/04_Dashboards/US_Stock_Desk.md">OBSIDIAN DESK MD</button>`
+                  : ""
+            }
+          </div>
+        </div>
+        <div class="ob-card__body">
+          <div class="val-macro-strip">
+            <div class="val-kpi-box">
+              <span class="val-kpi-box__label">MACRO REGIME (${esc(macroUpdated)})</span>
+              <span class="val-kpi-box__val"><span class="val-traffic-dot ${regimeDot}"></span>${esc(regime)}</span>
+              <span class="val-kpi-box__sub">AS 구간: ${esc(asZone)}</span>
+            </div>
+            <div class="val-kpi-box">
+              <span class="val-kpi-box__label">CREDIT STRESS (0–100)</span>
+              <span class="val-kpi-box__val"><span class="val-traffic-dot ${stressDot}"></span>${stressScore !== null ? `${stressScore} / 100` : "−"}</span>
+              <span class="val-kpi-box__sub">${esc(stressLevel)}</span>
+            </div>
+            <div class="val-kpi-box">
+              <span class="val-kpi-box__label">US 10Y RISK-FREE (RF)</span>
+              <span class="val-kpi-box__val" style="color:var(--accent-ink);"><span class="val-traffic-dot ${rfDot}"></span>${rfVal}</span>
+              <span class="val-kpi-box__sub">FRED 실시간 → WACC·영구성장률 상한</span>
+            </div>
+            <div class="val-kpi-box">
+              <span class="val-kpi-box__label">RECOMMENDED ERP</span>
+              <span class="val-kpi-box__val"><span class="val-traffic-dot ${stressDot}"></span>${erpVal}</span>
+              <span class="val-kpi-box__sub">스트레스 보정 위험프리미엄 자동 연동</span>
+            </div>
+          </div>
+
+          ${mosBarChartHtml}
+
+          <div class="val-table-wrap">
+            <table class="val-table">
+              <thead>
+                <tr>
+                  <th>TICKER / COMPANY</th>
+                  <th>현재가</th>
+                  <th>내재가치</th>
+                  <th>몬테카를로 P25–P75 (핀=현재가)</th>
+                  <th>안전마진</th>
+                  <th>저평가확률</th>
+                  ${compact ? "" : "<th>초기 WACC</th>"}
+                  <th>시그널</th>
+                  <th>리포트</th>
+                </tr>
+              </thead>
+              <tbody>${tableRowsHtml}</tbody>
+            </table>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--muted);">
+            <span>※ 출처: SEC 10-K/10-Q/424B4 TTM + FRED + Damodaran FCFF Ginzu 5,000회 시뮬레이션 (최종 매매 판단은 사용자 결정)</span>
+            <span class="ob-mono">파란 구간=P25~P75 · 초록/빨강 핀=현재가 위치</span>
+          </div>
+
+          ${renderValuationModelGuide(!compact)}
+        </div>
+      </div>
+    `;
+  }
+
+  /* 1. Triage / Home View */
   function renderTriageView() {
-    const canWrite = (AUTH_MODE === "private" || FORCE_AUTH_UI) && Boolean(state.token);
     const latestDaily = state.notes
       .filter((n) => n.top_folder === "1. Daily Note")
       .sort((a, b) => b.name.localeCompare(a.name))[0];
     const clipCount = state.selectedClippingFiles.length;
 
-    const macroBarHtml = window.JMOS_DESK ? window.JMOS_DESK.renderMacroPulseBar(state) : "";
-    const scoreboardHtml = window.JMOS_DESK ? window.JMOS_DESK.renderValuationScoreboard(state, noteLinkHTML) : "";
-
-    const topCommandBlock = canWrite
-      ? `
+    return `
+      <!-- Minimal Quick J·MOS Inbox -->
       <div class="ob-card ob-card--elevated quick-inbox-card">
         <div class="ob-card__head">
-          <span>빠른 J·MOS 수집함 (WRITE ACTIVE)</span>
+          <span>✦ J·MOS 삶의 OS · 빠른 수집함</span>
           <div class="quick-inbox-head-actions">
+            <button type="button" class="ob-btn ob-btn--xs" data-tab="macro">🌐 매크로 허브</button>
+            <button type="button" class="ob-btn ob-btn--xs" data-tab="alpha">🔬 종목 진단</button>
+            <button type="button" class="ob-btn ob-btn--xs ob-btn--primary" id="btn-triage-open-capture">＋ 웹 클리핑</button>
             ${latestDaily ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(latestDaily.path)}">오늘 노트</button>` : ""}
           </div>
         </div>
@@ -1298,32 +1573,19 @@
             </div>
           </div>
         </div>
-      </div>`
-      : `
-      <div class="jmos-open-banner">
-        <div>
-          <strong>J·MOS RESEARCH COMMAND CENTER</strong>
-          <span style="color:var(--muted);margin-left:8px;">무인증 초고속 리서치 열람 모드 · 편집은 집 PC Obsidian (Google Drive <code>Obsidian/J-MOS</code>)에서 자동 동기화</span>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="ob-btn ob-btn--xs ob-btn--primary" data-cockpit-ticker="NVDA">NVDA 코크핏 →</button>
-          <button class="ob-btn ob-btn--xs" data-jump-tab="investing" data-inv-sub="cockpit">종목 코크핏 열기</button>
-        </div>
-      </div>`;
+      </div>
 
-    return `
-      ${topCommandBlock}
-      ${macroBarHtml}
-      ${scoreboardHtml}
       ${renderConflictBanner()}
+      ${renderValuationDeskPanel({ compact: true })}
       ${renderReviewAndStalenessRadar()}
-      ${canWrite && window.SIGMA_V2 ? window.SIGMA_V2.renderHabitHeatmapPanel(state) : ""}
+      ${window.SIGMA_V2 ? window.SIGMA_V2.renderHabitHeatmapPanel(state) : ""}
 
       <div class="grid-2">
         <div>
           ${evaluateBaseEmbed("resources.base#다듬을 생각")}
-          ${canWrite ? evaluateBaseEmbed("inbox.base#수집함") : ""}
-          ${canWrite ? evaluateBaseEmbed("tasks.base#오늘") : ""}
+          ${evaluateBaseEmbed("inbox.base#수집함")}
+          ${evaluateBaseEmbed("tasks.base#오늘")}
+          ${evaluateBaseEmbed("tasks.base#미계획")}
         </div>
         <div>
           ${evaluateBaseEmbed("stocks.base#보유")}
@@ -1389,7 +1651,7 @@
     return `
       <div class="ob-card ob-card--elevated">
         <div class="ob-card__head">
-          <span>ZETTELKASTEN // 생각 노트 · 영구 노트 · 참고 노트 (${filtered.length})</span>
+          <span>ZETTELKASTEN · 생각 노트 · 영구 노트 · 참고 노트 (${filtered.length})</span>
           <button class="ob-btn ob-btn--primary ob-btn--sm" id="btn-new-thought-jump" data-jump-tab="triage" data-focus-quick="true">NEW THOUGHT +</button>
         </div>
         <div class="ob-card__body">
@@ -1405,6 +1667,10 @@
         </div>
       </div>
     `;
+  }
+
+  function renderPrismStarSvg(size = 13) {
+    return `<svg class="sig-svg-lock" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="display:inline-block;vertical-align:-0.18em;flex-shrink:0;"><polygon points="12.0,1.4 14.7,8.3 22.1,8.7 16.4,13.4 18.2,20.6 12.0,16.6 5.8,20.6 7.6,13.4 1.9,8.7 9.3,8.3" fill="none" stroke="url(#tl-lock-prism)" stroke-width="1.4" stroke-linejoin="round"/><polygon points="12.0,6.9 13.3,10.2 16.9,10.4 14.1,12.7 15.0,16.1 12.0,14.2 9.0,16.1 9.9,12.7 7.1,10.4 10.7,10.2" fill="url(#tl-lock-prism)"/></svg>`;
   }
 
   /* 4. Investing & LLM Wiki View */
@@ -1434,50 +1700,85 @@
         const wikiTarget = resolveNoteLink(s.props.wiki || ticker) || (hubBucket.entity_note ? state.byPath[hubBucket.entity_note] : null);
         const callPath = (hubBucket.call_notes && hubBucket.call_notes[0]) || callSourceMap[ticker];
         const eventPath = (hubBucket.event_notes && hubBucket.event_notes[0]) || eventSourceMap[ticker];
-        return `
-          <div class="ob-card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">
-            <div class="ob-card__head">
-              <div style="display:flex;align-items:center;gap:10px;">
-                <span class="ob-ticker" data-ticker="${esc(ticker)}">${esc(ticker)}</span>
-                <span>${esc(s.name)}</span>
-              </div>
-              <span class="ob-badge ob-badge--low">${esc(s.props.position || "HOLDING")}</span>
-            </div>
-            <div class="ob-card__body" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
-              <div>
-                <div class="ob-mono" style="font-size:12px;color:var(--muted);margin-bottom:10px;">
-                  SECTOR: ${esc(s.props.sector || "−")} // NEXT REVIEW: <strong style="color:var(--ink);">${esc(s.props.next_review || "−")}</strong>
+        const valNote = hubBucket.valuation_note ? state.byPath[hubBucket.valuation_note] : null;
+        const posLabel = String(s.props.position || "HOLDING").trim();
+        const isCore = /보유|core|holding/i.test(posLabel);
+        const isWatch = /관심|watch|점검/i.test(posLabel);
+        const isSold = /매도|기각|exit/i.test(posLabel);
+        const sigCls = isSold ? "falsified" : isWatch ? "watch" : isCore ? "lock" : "cruise";
+        const pulseColor = isSold ? "crimson" : isWatch ? "amber" : isCore ? "prism" : "cyan";
+        const sigIconHtml = isCore ? renderPrismStarSvg(12) : isSold ? "✕" : isWatch ? "△" : "◎";
+
+        const valMiniHtml = valNote && valNote.props
+          ? (() => {
+              const cur = Number(valNote.props.current_price) || 0;
+              const iv = Number(valNote.props.intrinsic_value) || 0;
+              const mos = Number(valNote.props.mos_pct) || 0;
+              const prob = Number(valNote.props.prob_undervalued) || 0;
+              const mosClr = mos >= 20 ? "var(--up)" : mos >= 0 ? "var(--warning)" : "var(--down)";
+              return `
+                <div class="val-stock-mini">
+                  <div class="val-stock-mini__item"><span class="val-stock-mini__k">현재가</span><span class="val-stock-mini__v">$${cur.toFixed(2)}</span></div>
+                  <div class="val-stock-mini__item"><span class="val-stock-mini__k">내재가치</span><span class="val-stock-mini__v" style="color:var(--accent-ink);">$${iv.toFixed(2)}</span></div>
+                  <div class="val-stock-mini__item"><span class="val-stock-mini__k">안전마진</span><span class="val-stock-mini__v" style="color:${mosClr};">${mos >= 0 ? "+" : ""}${mos.toFixed(1)}%</span></div>
+                  <div class="val-stock-mini__item"><span class="val-stock-mini__k">저평가확률</span><span class="val-stock-mini__v">${prob.toFixed(0)}%</span></div>
                 </div>
-                <div style="font-size:13.5px;margin-bottom:10px;color:var(--ink);"><strong>THESIS:</strong> ${esc(s.props.thesis || "−")}</div>
-                <div style="font-size:12.5px;color:var(--muted);margin-bottom:14px;"><strong>QUESTION:</strong> ${esc(s.props.question || "−")}</div>
+              `;
+            })()
+          : "";
+        return `
+          <article class="truth-thesis-card ${isCore ? "is-core" : ""}" data-pulse-color="${pulseColor}">
+            <div class="truth-thesis-tier1">
+              <div class="truth-thesis-title-wrap">
+                <span class="ob-ticker tl-logo-badge" data-ticker="${esc(ticker)}">${esc(ticker)}</span>
+                <div style="min-width:0;">
+                  <div class="truth-thesis-name" title="${esc(s.name)}">${esc(s.name)}</div>
+                  <div class="truth-thesis-sub">${esc(s.props.sector || "Core Research")} · Review ${esc(s.props.next_review || "—")}</div>
+                </div>
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:12px;border-top:1px solid var(--hairline);">
-                <button class="ob-btn ob-btn--xs ob-btn--primary" data-cockpit-ticker="${esc(ticker)}">COCKPIT ↗</button>
-                <button class="ob-btn ob-btn--xs" data-note-path="${esc(s.path)}">THESIS →</button>
-                ${hubBucket.valuation_note && state.byPath[hubBucket.valuation_note] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(hubBucket.valuation_note)}">DCF 리포트</button>` : ""}
-                ${callPath && state.byPath[callPath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(callPath)}">EARNINGS SERIES</button>` : ""}
-                ${eventPath && state.byPath[eventPath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(eventPath)}">EVENT 5-BOX</button>` : ""}
-                ${wikiTarget ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(wikiTarget.path)}">WIKI ENTITY</button>` : ""}
+              <span class="sig-badge ${sigCls}">${sigIconHtml} ${esc(posLabel)}</span>
+            </div>
+
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+              ${valMiniHtml}
+              <div style="font-size:13px;line-height:1.58;color:var(--ink-1);">
+                <span class="ob-mono" style="font-size:10.5px;color:var(--brand-soft);letter-spacing:0.06em;margin-right:5px;">THESIS</span>${esc(s.props.thesis || "—")}
+              </div>
+              <div style="font-size:12.5px;line-height:1.55;color:var(--ink-3);">
+                <span class="ob-mono" style="font-size:10.5px;letter-spacing:0.06em;margin-right:5px;">QUESTION</span>${esc(s.props.question || "—")}
               </div>
             </div>
-          </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:11px;border-top:1px solid var(--divider);">
+              <button class="ob-btn ob-btn--xs" data-note-path="${esc(s.path)}" data-pulse-color="${pulseColor}">투자 논리 →</button>
+              ${hubBucket.valuation_note && state.byPath[hubBucket.valuation_note] ? `<button class="ob-btn ob-btn--xs ob-btn--primary" data-note-path="${esc(hubBucket.valuation_note)}">DCF 모델</button>` : ""}
+              ${callPath && state.byPath[callPath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(callPath)}">어닝콜</button>` : ""}
+              ${eventPath && state.byPath[eventPath] ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(eventPath)}">행사 5-Box</button>` : ""}
+              ${wikiTarget ? `<button class="ob-btn ob-btn--xs" data-note-path="${esc(wikiTarget.path)}">위키 엔티티</button>` : ""}
+            </div>
+          </article>
         `;
       })
       .join("");
 
     const wikiNotes = state.notes.filter((n) => n.top_folder === "9. Wiki");
+    const valRowsCount = getValuationRows().length;
     let subContent = "";
 
-    if (state.investingSubtab === "cockpit" && window.JMOS_DESK) {
-      subContent = window.JMOS_DESK.renderSingleTickerCockpit(state, state.cockpitTicker, { noteLinkHTML, renderAuthorBadge });
-    } else if (state.investingSubtab === "stocks") {
-      const sbHtml = window.JMOS_DESK ? window.JMOS_DESK.renderValuationScoreboard(state, noteLinkHTML) : "";
+    if (state.investingSubtab === "valuation") {
       subContent = `
-        ${sbHtml}
+        ${renderValuationDeskPanel({ compact: false })}
+        <div class="grid-2">
+          <div>${renderQuickPreviewPanel("10. Equity Desk/01_Macro_Desk/US_Macro_Pulse.md", "MARTHINSEN 3-SECTOR MACRO PULSE · 미국 거시경제 진단")}</div>
+          <div>${renderQuickPreviewPanel("10. Equity Desk/BOOK_REFERENCES.md", "THEORY & GLOSSARY · 다모다란 · 마틴센 번역서 레퍼런스")}</div>
+        </div>
+      `;
+    } else if (state.investingSubtab === "stocks") {
+      subContent = `
         <div class="grid-3" style="margin-bottom:24px;">${stockCards}</div>
         <div class="grid-2">
-          <div>${renderQuickPreviewPanel("9. Wiki/매크로 스냅샷.md", "FRED MACRO SNAPSHOT // 거시 지표 및 점검 트리거")}</div>
-          <div>${renderQuickPreviewPanel("9. Wiki/AI 인프라 신용 점검.md", "AI INFRA CREDIT // 보증 · XPV · FCF 신용 점검")}</div>
+          <div>${renderQuickPreviewPanel("9. Wiki/매크로 스냅샷.md", "FRED MACRO SNAPSHOT · 거시 지표 및 점검 트리거")}</div>
+          <div>${renderQuickPreviewPanel("9. Wiki/AI 인프라 신용 점검.md", "AI INFRA CREDIT · 보증 · XPV · FCF 신용 점검")}</div>
         </div>
       `;
     } else if (state.investingSubtab === "hub") {
@@ -1526,7 +1827,10 @@
     return `
       <div class="ob-card ob-card--elevated">
         <div class="ob-card__head">
-          <span>J·MOS INVESTING · DAMODARAN DCF &amp; LLM WIKI</span>
+          <div>
+            <div class="tl-ts-eyebrow" style="margin-bottom:3px;">INVESTING &amp; LLM WIKI · CORE 6 RESEARCH</div>
+            <div style="font-size:16px;font-weight:800;color:var(--ink-1);letter-spacing:-0.015em;">J·MOS 볼트 투자 리서치 &amp; LLM 위키</div>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="ob-btn ob-btn--xs" data-note-path="9. Wiki/overview.md">WIKI OVERVIEW</button>
             <button class="ob-btn ob-btn--xs" data-note-path="9. Wiki/index.md">WIKI INDEX</button>
@@ -1537,13 +1841,13 @@
           </div>
         </div>
         <div class="ob-card__body">
-          ${state.investingSubtab !== "cockpit" && window.SIGMA_V2 ? window.SIGMA_V2.renderEarningsChartPanel() : ""}
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;">
-            <button class="ob-chip ${state.investingSubtab === "cockpit" ? "is-active" : ""}" data-inv-sub="cockpit">00 // 종목 1화면 코크핏</button>
-            <button class="ob-chip ${state.investingSubtab === "stocks" ? "is-active" : ""}" data-inv-sub="stocks">01 // 스코어보드 · 보유 6종목</button>
-            <button class="ob-chip ${state.investingSubtab === "calls" ? "is-active" : ""}" data-inv-sub="calls">02 // 어닝콜 46건 + 대형행사 2건 시계열</button>
-            <button class="ob-chip ${state.investingSubtab === "wiki" ? "is-active" : ""}" data-inv-sub="wiki">03 // LLM 위키 전체 탐색 (${wikiNotes.length})</button>
-            <button class="ob-chip ${state.investingSubtab === "hub" ? "is-active" : ""}" data-inv-sub="hub">04 // 티커 · 테마 허브 (${Object.keys(state.tickersIndex || {}).length})</button>
+          ${window.SIGMA_V2 ? window.SIGMA_V2.renderEarningsChartPanel() : ""}
+          <div class="tl-subtab-bar" role="tablist" aria-label="투자 리서치 카테고리">
+            <button class="tl-subtab-pill ${state.investingSubtab === "valuation" ? "is-active" : ""}" data-inv-sub="valuation" data-pulse-color="violet">가치평가·거시 데스크 <span class="tl-subtab-cnt">${valRowsCount}</span></button>
+            <button class="tl-subtab-pill ${state.investingSubtab === "stocks" ? "is-active" : ""}" data-inv-sub="stocks" data-pulse-color="prism">핵심 보유 6종목 <span class="tl-subtab-cnt">${stocks.length}</span></button>
+            <button class="tl-subtab-pill ${state.investingSubtab === "calls" ? "is-active" : ""}" data-inv-sub="calls" data-pulse-color="cyan">어닝콜 시계열 <span class="tl-subtab-cnt">48</span></button>
+            <button class="tl-subtab-pill ${state.investingSubtab === "wiki" ? "is-active" : ""}" data-inv-sub="wiki" data-pulse-color="violet">LLM 위키 <span class="tl-subtab-cnt">${wikiNotes.length}</span></button>
+            <button class="tl-subtab-pill ${state.investingSubtab === "hub" ? "is-active" : ""}" data-inv-sub="hub" data-pulse-color="cyan">티커·테마 허브 <span class="tl-subtab-cnt">${Object.keys(state.tickersIndex || {}).length}</span></button>
           </div>
           ${subContent}
         </div>
@@ -1648,8 +1952,8 @@
         : "";
 
     const backlinksHtml = note.backlinks && note.backlinks.length
-      ? `<div style="margin-top:32px;padding-top:16px;border-top:3px solid var(--frame);">
-          <div class="label" style="margin-bottom:10px;color:var(--muted);">BACKLINKS // 이 노트를 인용한 연결 노트 (${note.backlinks.length})</div>
+      ? `<div style="margin-top:32px;padding-top:16px;border-top:1px solid var(--divider);">
+          <div class="label" style="margin-bottom:10px;color:var(--muted);">BACKLINKS · 이 노트를 인용한 연결 노트 (${note.backlinks.length})</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             ${note.backlinks
               .map((bp) => {
@@ -1666,7 +1970,7 @@
       const fullRaw = serializeFrontmatterJS(note.props, note.body);
       readerBodyHtml = `
         <div style="margin-bottom:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <span class="ob-mono" style="font-size:12px;color:var(--muted);">EDIT MARKDOWN &amp; FRONTMATTER (## 원래 메모 보존 원칙 준수)</span>
             ${
               isTempThought
@@ -1674,6 +1978,7 @@
                 : ""
             }
           </div>
+          ${window.JMOS_V18 ? window.JMOS_V18.renderEditorToolbar(note) : ""}
           <textarea id="note-editor-textarea" class="textarea" style="min-height:460px;font-family:var(--font-mono);font-size:13px;">${esc(fullRaw)}</textarea>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
@@ -1701,10 +2006,10 @@
     return `
       <div class="explorer-layout ${splitActive ? "is-split" : ""}">
         <button class="ob-btn ob-btn--sm mobile-tree-toggle" id="btn-mobile-tree-toggle">
-          ${state.mobileTreeOpen ? "− CLOSE VAULT FOLDERS // 폴더 목록 닫기" : `+ OPEN VAULT FOLDERS // 폴더 목록 열기 (${state.notes.length})`}
+          ${state.mobileTreeOpen ? "− CLOSE VAULT FOLDERS · 폴더 목록 닫기" : `+ OPEN VAULT FOLDERS · 폴더 목록 열기 (${state.notes.length})`}
         </button>
         <aside class="sidebar ${state.mobileTreeOpen ? "mobile-open" : ""}" aria-label="볼트 폴더 트리">
-          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:3px solid var(--frame);margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--divider);margin-bottom:10px;">
             <span class="label">VAULT TREE</span>
             <button class="ob-btn ob-btn--xs" id="btn-back-history" ${state.historyStack.length ? "" : "disabled"}>← BACK</button>
           </div>
@@ -1715,12 +2020,13 @@
           <div class="note-top-meta">
             <div>
               <div class="note-path">${esc(note.path)}</div>
-              <h2 style="margin:6px 0 0;font-family:var(--font-display);font-size:22px;line-height:28px;color:var(--ink);">${esc(note.name)}</h2>
+              <h2 style="margin:6px 0 0;font-family:var(--font-sans);font-weight:800;font-size:22px;line-height:28px;color:var(--ink-1);">${esc(note.name)}</h2>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <button class="ob-btn ob-btn--xs ${splitActive ? "ob-btn--ai" : ""}" id="btn-toggle-split" title="좌측 원문/위키 + 우측 생각/종목 노트 동시 비교·편집">
-                ${splitActive ? "CLOSE SPLIT [✕]" : "◨ SPLIT PANE // 좌우 분할 비교·편집"}
+                ${splitActive ? "CLOSE SPLIT [✕]" : "◨ SPLIT PANE · 좌우 분할 비교·편집"}
               </button>
+              ${note.props && note.props.publish === true ? `<span class="ob-badge ob-badge--low" title="선별 공개 채널(publish: true) 포함 노트">🌐 PUBLIC</span>` : ""}
               ${renderAuthorBadge(note)}
               ${
                 isClipping
@@ -1740,29 +2046,82 @@
     `;
   }
 
+  function normalizeTabRoute(tabId) {
+    if (tabId === "macro") {
+      state.activeTab = "invest";
+      state.investSubtab = "macro";
+    } else if (tabId === "alpha") {
+      state.activeTab = "invest";
+      state.investSubtab = "alpha";
+    } else if (tabId === "investing") {
+      state.activeTab = "invest";
+      state.investSubtab = "vault_desk";
+    } else if (tabId === "invest") {
+      state.activeTab = "invest";
+    } else if (["triage", "thoughts", "explorer"].includes(tabId)) {
+      state.activeTab = tabId;
+    } else {
+      state.activeTab = "invest";
+    }
+  }
+
   function renderAll() {
     renderStatsStrip();
+    const isInvestFamily = ["invest", "macro", "alpha", "investing"].includes(state.activeTab);
+    if (isInvestFamily && state.activeTab !== "invest") {
+      normalizeTabRoute(state.activeTab);
+    }
     document.querySelectorAll(".ob-nav__link, .mobile-bottom-nav__btn").forEach((btn) => {
       btn.classList.toggle("is-active", btn.getAttribute("data-tab") === state.activeTab);
     });
     const container = document.getElementById("view-container");
     if (!container) return;
 
+    // 1. Unified Investment Dashboard (overview | macro | alpha | vault_desk)
+    if (state.activeTab === "invest") {
+      if (window.JMOS_V19 && typeof window.JMOS_V19.renderInvestDashboard === "function") {
+        window.JMOS_V19.renderInvestDashboard(container);
+        return;
+      }
+      if (window.JMOS && typeof window.JMOS.renderMacroView === "function") {
+        window.JMOS.renderMacroView(container);
+        return;
+      }
+    }
+
+    // Private Obsidian Vault tabs remain 100% Zero-Data-Exposed when locked
     if (state.mode === "locked") {
+      document.title = "J·MOS — Personal Macro, Alpha & Life OS";
       container.innerHTML = renderLockedView();
       return;
     }
 
-    if (state.activeTab === "thoughts") container.innerHTML = renderThoughtsView();
-    else if (state.activeTab === "investing") container.innerHTML = renderInvestingView();
-    else if (state.activeTab === "explorer") {
-      container.innerHTML = renderExplorerView();
+    if (state.activeTab === "thoughts") {
+      document.title = "💡 생각 · 참고 · 영구노트 · J·MOS";
+      if (window.JMOS_V19 && typeof window.JMOS_V19.renderThoughtsV19View === "function") {
+        window.JMOS_V19.renderThoughtsV19View(container);
+      } else {
+        container.innerHTML = renderThoughtsView();
+      }
+    } else if (state.activeTab === "explorer") {
+      const curNote = state.byPath[state.currentNotePath];
+      document.title = curNote ? `${curNote.name} · J·MOS` : "📁 볼트 · 위키 · J·MOS";
+      if (window.JMOS_V19 && typeof window.JMOS_V19.renderExplorerV19View === "function") {
+        window.JMOS_V19.renderExplorerV19View(container);
+      } else {
+        container.innerHTML = renderExplorerView();
+      }
       if (window.SIGMA_V2) {
         setTimeout(() => window.SIGMA_V2.mountGraphCanvas(state, openNote), 20);
       }
     } else {
       state.activeTab = "triage";
-      container.innerHTML = renderTriageView();
+      document.title = "✦ 삶의 홈 · J·MOS";
+      if (window.JMOS_V19 && typeof window.JMOS_V19.renderLifeHomeView === "function") {
+        window.JMOS_V19.renderLifeHomeView(container);
+      } else {
+        container.innerHTML = renderTriageView();
+      }
     }
   }
 
@@ -1797,7 +2156,7 @@
     const safeTitle = title.replace(/[\\/:*?"<>|]/g, "-").trim();
     const importance = opts.importance || "일반";
     const dateVal = opts.date || today;
-    const sourceVal = opts.source || "시그마 웹 수집함";
+    const sourceVal = opts.source || "J·MOS 웹 수집함";
     const summaryVal = opts.summary || "";
 
     if (kind === "thought_temp") {
@@ -1886,7 +2245,7 @@
 
     if (state.token) {
       showToast(`COMMITTING: ${payload.path}`);
-      await ghPutFile(payload.path, payload.content, `feat(inbox): add ${payload.path} via Sigma OS Web`);
+      await ghPutFile(payload.path, payload.content, `feat(inbox): add ${payload.path} via J·MOS Web`);
       showToast(`OK — SAVED: ${payload.path}`);
     } else {
       showToast(`OK — SAVED: ${payload.path}`);
@@ -1909,24 +2268,17 @@
     if (!box) return;
     const q = String(query || "").trim().toLowerCase();
     if (!q) {
-      box.innerHTML = `<div style="color:var(--muted);font-size:13px;">${state.notes.length}개 전체 노트 제목·본문·속성·한/영 별칭(예: 엔비디아↔NVDA, 브로드컴↔AVGO)으로 실시간 검색합니다.</div>`;
+      box.innerHTML = `<div style="color:var(--muted);font-size:13px;">344개 전체 노트 제목·본문·속성·티커에서 실시간 검색합니다.</div>`;
       return;
     }
-    const terms = window.JMOS_DESK ? window.JMOS_DESK.expandSearchTerms(q, state.aliases) : [q];
     const matches = [];
     for (const n of state.notes) {
-      const lowName = n.name.toLowerCase();
-      const propStr = JSON.stringify(n.props).toLowerCase() + " " + (n.tickers || []).join(" ").toLowerCase();
-      const lowBody = n.body.toLowerCase();
-      let score = 0;
-      for (let ti = 0; ti < terms.length; ti++) {
-        const t = terms[ti];
-        const weight = ti === 0 ? 1.0 : 0.65;
-        if (lowName.includes(t)) score += 10 * weight;
-        if (propStr.includes(t)) score += 5 * weight;
-        if (lowBody.includes(t)) score += 1.5 * weight;
-      }
-      if (score > 0) {
+      const nameHit = n.name.toLowerCase().includes(q);
+      const propStr = JSON.stringify(n.props).toLowerCase();
+      const propHit = propStr.includes(q);
+      const bodyHit = n.body.toLowerCase().includes(q);
+      if (nameHit || propHit || bodyHit) {
+        const score = (nameHit ? 10 : 0) + (propHit ? 5 : 0) + (bodyHit ? 1 : 0);
         matches.push({ note: n, score });
       }
     }
@@ -1966,20 +2318,27 @@
     const autoLoginActive = Boolean(localStorage.getItem(STORAGE_KEYS.tokenPlain));
 
     body.innerHTML = `
-      <div class="ob-block ob-tone-kelp" style="padding:16px;margin-bottom:16px;">
-        <div class="label" style="margin-bottom:4px;">AUTO-LOGIN STATUS // 자동 로그인 상태</div>
+      <div class="ob-block ob-tone-kelp" style="padding:16px;margin-bottom:16px;border-radius:14px;">
+        <div class="label" style="margin-bottom:4px;">AUTO-LOGIN STATUS · 자동 로그인 상태</div>
         <div style="font-size:13px;">
           ${
             autoLoginActive
               ? "✓ <strong>이 기기 자동 로그인 활성됨</strong> — 들어갈 때마다 PAT나 비밀번호를 입력할 필요 없이 접속 즉시 열립니다."
-              : "■ 현재 세션 또는 비밀번호 잠금 모드입니다. 아래에서 [이 기기에서 자동 로그인 유지]를 켜면 다음부터 입력 없이 바로 열립니다."
+              : "● 현재 세션 또는 비밀번호 잠금 모드입니다. 아래에서 [이 기기에서 자동 로그인 유지]를 켜면 다음부터 입력 없이 바로 열립니다."
           }
         </div>
       </div>
       ${
+        state.lastAuthError
+          ? `<div class="ob-block" style="padding:12px 14px;margin-bottom:14px;border:1px solid var(--sig-falsified-border, #dc2626);background:var(--sig-falsified-bg, rgba(217,56,58,0.08));border-radius:12px;font-size:12.5px;">
+              <strong>최근 연결 오류 (${esc(state.repo)}):</strong><br/>${esc(state.lastAuthError)}
+            </div>`
+          : ""
+      }
+      ${
         hasAnyEnc
-          ? `<div style="margin-bottom:16px;padding:14px;background:var(--surface);border:3px solid var(--frame);">
-              <strong class="label" style="display:block;margin-bottom:8px;">UNLOCK WITH PASSWORD // 간편 비밀번호로 잠금 해제</strong>
+          ? `<div style="margin-bottom:16px;padding:14px;background:var(--glass-surface);border:1px solid var(--border);border-radius:14px;">
+              <strong class="label" style="display:block;margin-bottom:8px;">UNLOCK WITH PASSWORD · 간편 비밀번호로 잠금 해제</strong>
               <div class="form-row" style="margin-bottom:0;">
                 <input type="password" id="modal-unlock-pin" class="input" placeholder="간편 비밀번호 입력" style="flex:1;" />
                 <button class="ob-btn ob-btn--primary" id="btn-modal-unlock">UNLOCK →</button>
@@ -1996,7 +2355,7 @@
         <input type="password" id="modal-pat-input" class="input" value="${esc(state.token)}" placeholder="github_pat_... 또는 ghp_..." />
       </div>
       <div style="margin-bottom:12px;">
-        <label class="label" style="display:block;margin-bottom:4px;">FINE-GRAINED PAT EXPIRY // 토큰 만료일 알림 (선택, D-7 경고)</label>
+        <label class="label" style="display:block;margin-bottom:4px;">FINE-GRAINED PAT EXPIRY · 토큰 만료일 알림 (선택, D-7 경고)</label>
         <input type="date" id="modal-pat-expiry" class="input" value="${esc(state.patExpiry)}" />
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px;cursor:pointer;">
@@ -2008,7 +2367,7 @@
         <span><strong>Safe Write 모드 유지</strong> (집 PC Obsidian·Google Drive 충돌 방지를 위해 긴 본문 편집 전 확인)</span>
       </label>
       <div style="margin-bottom:16px;">
-        <label class="label" style="display:block;margin-bottom:4px;">OPTIONAL PASSWORD // AES-256-GCM 간편 비밀번호 (권장)</label>
+        <label class="label" style="display:block;margin-bottom:4px;">OPTIONAL PASSWORD · AES-256-GCM 간편 비밀번호 (권장)</label>
         <input type="password" id="modal-pin-input" class="input" placeholder="설정 시 토큰 암호화 보관 (만료 짧은 Fine-grained PAT 권장)" />
       </div>
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -2023,7 +2382,7 @@
   function bindEvents() {
     document.addEventListener("click", async (e) => {
       const target = e.target.closest(
-        "#connection-badge,[data-tab],[data-jump-tab],[data-note-path],[data-search-query],[data-thought-filter],[data-inv-sub],[data-wiki-filter],[data-toggle-folder],[data-chart-ticker],[data-chart-idx],[data-graph-depth],[data-cal-date],[data-remove-clip-idx],[data-hub-ticker],[data-hub-theme],[data-cockpit-ticker],[data-fm-action],[data-review-done],button"
+        "#connection-badge,[data-tab],[data-jump-tab],[data-note-path],[data-search-query],[data-thought-filter],[data-inv-sub],[data-wiki-filter],[data-toggle-folder],[data-chart-ticker],[data-chart-idx],[data-graph-depth],[data-cal-date],[data-remove-clip-idx],[data-hub-ticker],[data-hub-theme],[data-fm-action],[data-review-done],button"
       );
       if (!target) return;
 
@@ -2122,15 +2481,6 @@
         return;
       }
 
-      if (target.hasAttribute("data-cockpit-ticker")) {
-        state.cockpitTicker = target.getAttribute("data-cockpit-ticker");
-        state.activeTab = "investing";
-        state.investingSubtab = "cockpit";
-        renderAll();
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        return;
-      }
-
       if (target.hasAttribute("data-hub-ticker")) {
         state.hubTicker = target.getAttribute("data-hub-ticker");
         state.hubTheme = "";
@@ -2166,7 +2516,7 @@
         renderAll();
         if (state.token) {
           try {
-            await ghPutFile(p, newRaw, `chore(triage): ${action} on ${n.name} via Sigma OS Web`);
+            await ghPutFile(p, newRaw, `chore(triage): ${action} on ${n.name} via TRUTH OS Web`);
             showToast(`OK — FRONTMATTER UPDATED (${action})`);
           } catch (err) {
             showToast(err.message);
@@ -2209,13 +2559,30 @@
 
       const id = target.id;
       if (id === "brand-home") {
-        state.activeTab = "triage";
+        state.activeTab = "invest";
+        state.investSubtab = "overview";
         renderAll();
+      } else if (id === "btn-open-capture" || id === "btn-triage-open-capture") {
+        if (window.JMOS && window.JMOS.openCaptureModal) {
+          window.JMOS.openCaptureModal();
+        }
+      } else if (id === "btn-close-capture") {
+        document.getElementById("jmos-capture-modal")?.classList.remove("open");
+      } else if (id === "btn-jmos-settings") {
+        e.stopPropagation();
+        const pop = document.getElementById("jmos-settings-popover");
+        if (pop) {
+          const isOpen = pop.classList.toggle("open");
+          target.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        }
+      } else if (id === "btn-jmos-settings-close") {
+        document.getElementById("jmos-settings-popover")?.classList.remove("open");
+        document.getElementById("btn-jmos-settings")?.setAttribute("aria-expanded", "false");
       } else if (id === "btn-open-search") {
         openSearchModal("");
       } else if (id === "btn-close-search") {
         document.getElementById("search-modal")?.classList.remove("open");
-      } else if (id === "btn-open-auth" || (id === "connection-badge" && (AUTH_MODE === "private" || FORCE_AUTH_UI))) {
+      } else if (id === "btn-open-auth" || id === "connection-badge") {
         openAuthModal();
       } else if (id === "btn-close-auth") {
         document.getElementById("auth-modal")?.classList.remove("open");
@@ -2265,7 +2632,7 @@
         const titleInput = window.prompt("새 생각 노트의 한 문장 제목을 입력하세요:", "");
         if (!titleInput || !titleInput.trim()) return;
         const leftNote = state.byPath[state.currentNotePath];
-        const sourceLabel = leftNote ? `[[${leftNote.name}]]` : "시그마 좌우 분할 비교";
+        const sourceLabel = leftNote ? `[[${leftNote.name}]]` : "TRUTH OS 좌우 분할 비교";
         const payload = buildNewNotePayload("thought_temp", titleInput.trim(), `참조 원문: ${sourceLabel}\n\n`, {
           date: todayStr(),
           source: sourceLabel,
@@ -2288,7 +2655,7 @@
         if (state.token) {
           try {
             showToast(`COMMITTING ${targetPath}...`);
-            await ghPutFile(targetPath, newRaw, `docs(vault): update ${targetPath} via Sigma OS Split Pane`);
+            await ghPutFile(targetPath, newRaw, `docs(vault): update ${targetPath} via TRUTH OS Split Pane`);
             showToast(`OK — SAVED: ${targetPath}`);
           } catch (err) {
             showToast(err.message);
@@ -2362,7 +2729,7 @@
         if (state.token) {
           try {
             showToast(`COMMITTING DAILY NOTE (${dStr})...`);
-            await ghPutFile(relPath, newRaw, `docs(daily): update habits & review for ${dStr} via Sigma OS Web`);
+            await ghPutFile(relPath, newRaw, `docs(daily): update habits & review for ${dStr} via TRUTH OS Web`);
             showToast(`OK — DAILY NOTE SAVED (${dStr})`);
           } catch (err) {
             showToast(err.message);
@@ -2391,8 +2758,8 @@
         syncSelectedClippingsUI();
       } else if (id === "btn-dispatch-workflows") {
         const workflows = [
-          { file: "jmos-gdrive-sync.yml", inputs: { mode: "bidirectional" } },
-          { file: "jmos-equity-desk.yml", inputs: {} },
+          { file: "sigma-gdrive-sync.yml", inputs: { mode: "bidirectional" } },
+          { file: "sigma-equity-desk.yml", inputs: {} },
           { file: "sigma-inbox-sync.yml", inputs: { apply: true } },
           { file: "sigma-macro-sync.yml", inputs: {} },
           { file: "sigma-ir-sync.yml", inputs: {} },
@@ -2440,7 +2807,7 @@
             const relPath = `Clippings/${file.name}`;
             upsertNoteInMemory(relPath, text);
             if (state.token) {
-              await ghPutFileBase64(relPath, bytesToB64(rawBytes), `feat(clippings): upload ${file.name} via Sigma OS Web`);
+              await ghPutFileBase64(relPath, bytesToB64(rawBytes), `feat(clippings): upload ${file.name} via TRUTH OS Web`);
             }
           }
           state.selectedClippingFiles = [];
@@ -2494,7 +2861,7 @@
         if (state.token) {
           try {
             showToast("COMMITTING TO VAULT...");
-            await ghPutFile(state.currentNotePath, newRaw, `docs(vault): update ${state.currentNotePath} via Sigma OS Web`);
+            await ghPutFile(state.currentNotePath, newRaw, `docs(vault): update ${state.currentNotePath} via TRUTH OS Web`);
             showToast("OK — SAVED TO VAULT");
           } catch (err) {
             showToast(err.message);
@@ -2515,30 +2882,40 @@
         const prev = state.historyStack.pop();
         if (prev) await openNote(prev, false);
       } else if (id === "btn-save-auth" || id === "btn-save-pat-direct") {
-        const repoVal = document.getElementById("modal-repo-input")?.value || state.repo;
-        const patVal = (document.getElementById("modal-pat-input")?.value || document.getElementById("auth-pat-direct")?.value || "").trim();
-        const pinVal = (document.getElementById("modal-pin-input")?.value || document.getElementById("auth-pin-setup")?.value || "").trim();
-        const expiryEl = document.getElementById("modal-pat-expiry");
+        const isModal = id === "btn-save-auth";
+        const repoVal = (isModal ? document.getElementById("modal-repo-input")?.value : state.repo) || REPO_DEFAULT;
+        const patVal = (
+          isModal
+            ? document.getElementById("modal-pat-input")?.value || ""
+            : document.getElementById("auth-pat-direct")?.value || ""
+        ).trim();
+        const pinVal = (
+          isModal
+            ? document.getElementById("modal-pin-input")?.value || ""
+            : document.getElementById("auth-pin-setup")?.value || ""
+        ).trim();
+        const expiryEl = isModal ? document.getElementById("modal-pat-expiry") : null;
         if (expiryEl) {
           state.patExpiry = expiryEl.value.trim();
           localStorage.setItem(STORAGE_KEYS.patExpiry, state.patExpiry);
         }
-        const safeWriteEl = document.getElementById("modal-safe-write");
+        const safeWriteEl = isModal ? document.getElementById("modal-safe-write") : null;
         if (safeWriteEl) {
           state.safeWriteMode = Boolean(safeWriteEl.checked);
           localStorage.setItem(STORAGE_KEYS.safeWrite, String(state.safeWriteMode));
         }
         const remember =
-          (document.getElementById("modal-remember-device")?.checked ??
-            document.getElementById("auth-remember-direct")?.checked ??
-            true) === true;
+          (isModal
+            ? document.getElementById("modal-remember-device")?.checked
+            : document.getElementById("auth-remember-direct")?.checked) ?? true;
 
         if (!patVal) {
           showToast("ERROR — GitHub PAT 토큰을 입력하십시오.");
           return;
         }
-        state.repo = repoVal.trim();
+        state.repo = repoVal.trim() || REPO_DEFAULT;
         state.token = patVal;
+        state.lastAuthError = "";
         localStorage.setItem(STORAGE_KEYS.repo, state.repo);
         sessionStorage.setItem(STORAGE_KEYS.tokenPlain, patVal);
 
@@ -2557,7 +2934,9 @@
 
         document.getElementById("auth-modal")?.classList.remove("open");
         await loadVaultData();
-        showToast("OK — PRIVATE VAULT CONNECTED (AUTO-LOGIN ENABLED)");
+        if (state.mode === "github") {
+          showToast("OK — PRIVATE VAULT CONNECTED (AUTO-LOGIN ENABLED)");
+        }
       } else if (id === "btn-unlock-pin" || id === "btn-modal-unlock") {
         const pinVal = (document.getElementById("unlock-pin-input")?.value || document.getElementById("modal-unlock-pin")?.value || "").trim();
         const enc = localStorage.getItem(STORAGE_KEYS.tokenEnc) || state.cloudVaultEnc;
@@ -2572,16 +2951,23 @@
           }
           document.getElementById("auth-modal")?.classList.remove("open");
           await loadVaultData();
-          showToast("OK — VAULT UNLOCKED");
+          if (state.mode === "github") {
+            showToast("OK — VAULT UNLOCKED");
+          }
         } catch (_) {
           showToast("ERROR — 비밀번호가 일치하지 않습니다.");
         }
       } else if (id === "btn-clear-auth") {
         state.token = "";
+        state.repo = REPO_DEFAULT;
+        state.lastAuthError = "";
         sessionStorage.removeItem(STORAGE_KEYS.tokenPlain);
         localStorage.removeItem(STORAGE_KEYS.tokenPlain);
         localStorage.removeItem(STORAGE_KEYS.tokenEnc);
+        localStorage.removeItem(STORAGE_KEYS.repo);
         document.getElementById("auth-modal")?.classList.remove("open");
+        const modalBody = document.getElementById("auth-modal-body");
+        if (modalBody) modalBody.innerHTML = "";
         await loadVaultData();
         showToast("LOGGED OUT — 연결 정보가 초기화되었습니다.");
       }
@@ -2629,27 +3015,107 @@
       runSearch(e.target.value);
     });
 
+    document.addEventListener("click", (e) => {
+      const pop = document.getElementById("jmos-settings-popover");
+      if (pop && pop.classList.contains("open") && !e.target.closest(".jmos-pop-wrap")) {
+        pop.classList.remove("open");
+        document.getElementById("btn-jmos-settings")?.setAttribute("aria-expanded", "false");
+      }
+      if (e.target.id === "jmos-capture-modal") {
+        e.target.classList.remove("open");
+      }
+    });
+
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         openSearchModal("");
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        if (window.JMOS && window.JMOS.openCaptureModal) window.JMOS.openCaptureModal();
       } else if (e.key === "Escape") {
         document.getElementById("search-modal")?.classList.remove("open");
         document.getElementById("auth-modal")?.classList.remove("open");
+        document.getElementById("jmos-capture-modal")?.classList.remove("open");
+        document.getElementById("jmos-public-modal")?.classList.remove("open");
+        document.getElementById("jmos-settings-popover")?.classList.remove("open");
       }
     });
   }
 
+  /* -------------------- J·MOS Research Bridge -------------------- */
+  window.__JMOS_VAULT__ = {
+    getState: () => state,
+    renderAll,
+    showToast,
+    esc,
+    todayStr,
+    openNote,
+    openAuthModal,
+    ghGetFileRaw,
+    ghPutFile,
+    ghPutFileBase64,
+    ghTriggerWorkflow,
+    bytesToB64,
+    upsertNoteInMemory,
+    saveNewInboxNote,
+    parseFrontmatterJS,
+    serializeFrontmatterJS,
+    renderMarkdown,
+    renderLockedView,
+    renderValuationDeskPanel,
+    renderInvestingView,
+    renderConflictBanner,
+    evaluateBaseEmbed,
+    renderAuthorBadge,
+    formatPropVal,
+    noteLinkHTML,
+    encodeRepoPath,
+    ensureFullNoteBody,
+    switchTab: (tabId) => {
+      normalizeTabRoute(tabId);
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    },
+    setInvestSubtab: (subId) => {
+      state.activeTab = "invest";
+      state.investSubtab = subId || "overview";
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    },
+  };
+
   /* -------------------- Init -------------------- */
   function init() {
-    const savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || "light";
+    const savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || "dark";
     const savedMarket = localStorage.getItem(STORAGE_KEYS.market) || "us";
     document.documentElement.setAttribute("data-theme", savedTheme);
     document.documentElement.setAttribute("data-market", savedMarket);
     const mktBtn = document.getElementById("btn-market-toggle");
     if (mktBtn) mktBtn.textContent = `${savedMarket.toUpperCase()} ▲`;
+
+    // Support direct deep links: ?q=NVDA or #alpha/NVDA or #macro or #triage
+    try {
+      const qs = new URLSearchParams(window.location.search || "");
+      const qSym = (qs.get("q") || "").trim().toUpperCase();
+      const rawHash = (window.location.hash || "").replace(/^#/, "");
+      if (qSym) {
+        state.activeTab = "invest";
+        state.investSubtab = "alpha";
+        window.__JMOS_INIT_TICKER__ = qSym;
+      } else if (rawHash.startsWith("alpha/")) {
+        state.activeTab = "invest";
+        state.investSubtab = "alpha";
+        window.__JMOS_INIT_TICKER__ = decodeURIComponent(rawHash.slice(6)).toUpperCase();
+      } else if (["invest", "macro", "alpha", "triage", "thoughts", "explorer", "investing"].includes(rawHash)) {
+        normalizeTabRoute(rawHash);
+      }
+    } catch (_) {}
+
     bindEvents();
-    loadVaultData();
+    loadVaultData().finally(() => {
+      window.dispatchEvent(new CustomEvent("jmos:vault-loaded"));
+    });
   }
 
   if (document.readyState === "loading") {

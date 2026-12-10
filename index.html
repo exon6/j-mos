@@ -1,93 +1,189 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="light" data-market="us">
+<html lang="ko" data-theme="dark" data-glass="standard" data-market="us">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>J·MOS // INVESTMENT · MACRO · KNOWLEDGE TERMINAL</title>
-  <meta name="description" content="J·MOS 미국주식 가치평가(다모다란 DCF), 글로벌 거시경제(3시장 모형), 6종목 투자 논리 및 LLM 위키 리서치 터미널" />
-  <meta name="theme-color" content="#312e81" />
+  <title>J·MOS — Personal Macro, Alpha &amp; Life OS</title>
+  <meta name="description" content="J·MOS — 글로벌 매크로 분석, QLD 코어 &amp; 팔로우 주도주 정밀 진단, Seeking Alpha 클리핑 및 개인 삶의 OS · 생각 확장 워크스페이스" />
+  <meta name="theme-color" content="#0B0F1C" />
+  <link rel="icon" type="image/png" href="./assets/jmos-favicon-64.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/jmos-icon-192.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="J·MOS" />
-  <link rel="icon" type="image/svg+xml" href="jmos-icon.svg" />
-  <link rel="apple-touch-icon" href="jmos-icon.svg" />
-  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="./theme/sigma-os-v15.css" />
+  <link rel="stylesheet" href="./theme/jmos-v17.css" />
 </head>
 <body>
-  <header class="ob-nav">
-    <div class="ob-nav__mark" id="brand-home" title="J·MOS 홈(리서치 브리핑)으로 이동">
-      <span class="jmos-wordmark">J<span class="jmos-dot">·</span>MOS</span>
-      <span class="ob-badge" id="connection-badge">LOADING</span>
-    </div>
+  <svg style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <linearGradient id="tl-lock-prism" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#7C3AED" />
+        <stop offset="30%" stop-color="#A855F7" />
+        <stop offset="52%" stop-color="#D8B4FE" />
+        <stop offset="68%" stop-color="#F472B6" />
+        <stop offset="84%" stop-color="#38BDF8" />
+        <stop offset="100%" stop-color="#34D399" />
+      </linearGradient>
+    </defs>
+  </svg>
 
-    <nav class="ob-nav__links" aria-label="주요 화면 전환 (데스크톱)">
-      <button class="ob-nav__link is-active" data-tab="triage" id="tab-btn-triage">01 // 홈 · 브리핑</button>
-      <button class="ob-nav__link" data-tab="thoughts" id="tab-btn-thoughts">02 // 생각 · 참고 · 영구노트</button>
-      <button class="ob-nav__link" data-tab="investing" id="tab-btn-investing">03 // 투자 · 밸류에이션 · 위키</button>
-      <button class="ob-nav__link" data-tab="explorer" id="tab-btn-explorer">04 // 전체 볼트 탐색기</button>
+  <div class="jmos-header-shell">
+    <header class="ob-nav jmos-nav">
+      <div class="tl-brand-wrap">
+        <div class="ob-nav__mark" id="brand-home" title="J·MOS 쓰리스타 — 매크로 허브로 이동" data-pulse-color="prism">
+          <span class="jmos-three-stars" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24"><polygon points="12.0,1.4 14.7,8.3 22.1,8.7 16.4,13.4 18.2,20.6 12.0,16.6 5.8,20.6 7.6,13.4 1.9,8.7 9.3,8.3" fill="none" stroke="url(#tl-lock-prism)" stroke-width="1.6" stroke-linejoin="round"/><polygon points="12.0,6.6 13.4,10.2 17.2,10.4 14.2,12.8 15.1,16.4 12.0,14.3 8.9,16.4 9.8,12.8 6.8,10.4 10.6,10.2" fill="url(#tl-lock-prism)"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" class="jmos-star-center"><polygon points="12.0,1.4 14.7,8.3 22.1,8.7 16.4,13.4 18.2,20.6 12.0,16.6 5.8,20.6 7.6,13.4 1.9,8.7 9.3,8.3" fill="none" stroke="url(#tl-lock-prism)" stroke-width="1.5" stroke-linejoin="round"/><polygon points="12.0,6.6 13.4,10.2 17.2,10.4 14.2,12.8 15.1,16.4 12.0,14.3 8.9,16.4 9.8,12.8 6.8,10.4 10.6,10.2" fill="url(#tl-lock-prism)"/></svg>
+            <svg width="12" height="12" viewBox="0 0 24 24"><polygon points="12.0,1.4 14.7,8.3 22.1,8.7 16.4,13.4 18.2,20.6 12.0,16.6 5.8,20.6 7.6,13.4 1.9,8.7 9.3,8.3" fill="none" stroke="url(#tl-lock-prism)" stroke-width="1.6" stroke-linejoin="round"/><polygon points="12.0,6.6 13.4,10.2 17.2,10.4 14.2,12.8 15.1,16.4 12.0,14.3 8.9,16.4 9.8,12.8 6.8,10.4 10.6,10.2" fill="url(#tl-lock-prism)"/></svg>
+          </span>
+          <span class="jmos-brand-text">J·MOS</span>
+          <span class="ob-badge" id="connection-badge">LOADING</span>
+        </div>
+      </div>
+
+    <nav class="ob-nav__links" aria-label="J·MOS 주요 화면 전환 (데스크톱)">
+      <button class="ob-nav__link is-active jmos-nav-priority" data-tab="invest" id="tab-btn-invest" data-pulse-color="prism">📊 투자 대시보드</button>
+      <button class="ob-nav__link" data-tab="triage" id="tab-btn-triage" data-pulse-color="violet">✦ 삶의 홈</button>
+      <button class="ob-nav__link" data-tab="thoughts" id="tab-btn-thoughts" data-pulse-color="violet">💡 생각·참고</button>
+      <button class="ob-nav__link" data-tab="explorer" id="tab-btn-explorer" data-pulse-color="violet">📁 볼트·위키</button>
     </nav>
 
-    <div class="ob-nav__actions">
-      <button class="ob-btn ob-btn--sm" id="btn-open-auth" title="비공개 GitHub 볼트 토큰 연결 및 보안 설정" style="display:none;">AUTH 🔒</button>
-      <button class="ob-btn ob-btn--sm" id="btn-open-search" title="볼트 전체 검색 (Ctrl+K · 한/영 별칭 지원)">SEARCH</button>
-      <button class="ob-btn ob-btn--sm" id="btn-market-toggle" title="등락 색상 기준 전환 (US: 초록 상승 / KR: 빨강 상승)">US ▲</button>
-      <button class="ob-btn ob-btn--sm" id="btn-sync-now" title="최신 볼트 인덱스 새로고침">SYNC ↗</button>
-      <button class="ob-btn ob-btn--sm" id="btn-theme-toggle" title="화이트 모드 / 다크 모드 테마 전환">THEME</button>
+    <div class="ob-nav__actions jmos-header-actions">
+      <button class="ob-btn ob-btn--primary ob-btn--sm" id="btn-open-capture" title="빠른 메모 · 매크로/종목 웹클리핑 (Ctrl+Shift+N)" data-pulse-color="prism">＋ 클리핑</button>
+      <button class="ob-btn ob-btn--sm" id="btn-open-auth" title="비공개 GitHub 볼트 연결 및 동기화" data-pulse-color="violet">🔒</button>
+      <button class="ob-btn ob-btn--sm" id="btn-open-search" title="볼트 전체 검색 (Ctrl+K)" data-pulse-color="violet">🔍</button>
+      <button class="ob-btn ob-btn--sm" id="btn-jmos-theme-toggle" type="button" title="다크 / 화이트 테마 전환">☀</button>
+
+      <div class="jmos-pop-wrap">
+        <button class="ob-btn ob-btn--sm" id="btn-jmos-settings" type="button" title="화면 · 유리 · 셰이더 · 볼트 설정" aria-expanded="false" aria-controls="jmos-settings-popover">⚙</button>
+        <div id="jmos-settings-popover" class="jmos-popover" role="dialog" aria-label="J·MOS 화면 설정">
+          <div class="jmos-pop-head">
+            <span class="ob-mono" style="font-size:11px;font-weight:700;letter-spacing:0.06em;">J·MOS SETTINGS</span>
+            <button type="button" class="jmos-pop-close" id="btn-jmos-settings-close" aria-label="닫기">✕</button>
+          </div>
+          <div class="jmos-pop-row">
+            <span class="jmos-pop-lbl">테마 모드</span>
+            <div class="seg-group">
+              <button class="seg-btn active" type="button" data-set-theme="dark">다크</button>
+              <button class="seg-btn" type="button" data-set-theme="light">화이트</button>
+            </div>
+          </div>
+          <div class="jmos-pop-row">
+            <span class="jmos-pop-lbl">유리 투명도</span>
+            <div class="seg-group">
+              <button class="seg-btn" type="button" data-set-glass="translucent">투명</button>
+              <button class="seg-btn active" type="button" data-set-glass="standard">표준</button>
+              <button class="seg-btn" type="button" data-set-glass="opaque">불투명</button>
+            </div>
+          </div>
+          <div class="jmos-pop-row">
+            <span class="jmos-pop-lbl">등락 색상</span>
+            <button class="ob-btn ob-btn--xs" id="btn-market-toggle" type="button" title="등락 색상 기준 전환 (US / KR)">US ▲</button>
+          </div>
+          <div class="jmos-pop-divider"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button class="ob-btn ob-btn--xs" id="btn-sync-now" type="button" data-pulse-color="prism">볼트 SYNC ↗</button>
+            <button class="ob-btn ob-btn--xs" type="button" onclick="document.getElementById('jmos-settings-popover').classList.remove('open'); window.JMOS_V18 && window.JMOS_V18.syncCloudStateNow();">☁ 설정 동기화</button>
+            <button class="ob-btn ob-btn--xs" type="button" onclick="document.getElementById('jmos-settings-popover').classList.remove('open'); window.JMOS_V18 && window.JMOS_V18.openPublicDeskModal();">🌐 공개 채널 관리</button>
+            <button class="ob-btn ob-btn--xs" type="button" data-tab="investing" onclick="document.getElementById('jmos-settings-popover').classList.remove('open')">기존 6종목 위키</button>
+            <a class="ob-btn ob-btn--xs" href="https://exon6.github.io/truthline/" target="_blank" rel="noopener" style="text-decoration:none;">TRUTHLINE 데이터 ↗</a>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
+    <div class="jmos-tape" aria-label="J·MOS 라이브 팔로우 · 거시 시세 테이프">
+      <div id="jmos-tape-track" class="jmos-tape-track"></div>
+    </div>
+  </div>
 
   <main class="workspace">
-    <h1 class="sr-only" style="position:absolute;left:-9999px;">J·MOS INVESTMENT, MACRO &amp; KNOWLEDGE TERMINAL</h1>
+    <h1 class="sr-only" style="position:absolute;left:-9999px;">J·MOS — Personal Macro, Alpha &amp; Life OS</h1>
     <div id="stats-container" class="ob-statrow"></div>
     <div id="view-container"></div>
   </main>
 
-  <!-- Dedicated Mobile Fixed Bottom Tab Bar -->
-  <nav class="mobile-bottom-nav" aria-label="모바일 하단 메뉴">
-    <button class="mobile-bottom-nav__btn is-active" data-tab="triage" id="mobile-tab-triage">
-      <span class="mobile-bottom-nav__num">01</span>
-      <span>홈·브리핑</span>
+  <!-- Dedicated Mobile Fixed Bottom 4-Tab Bar -->
+  <nav class="mobile-bottom-nav jmos-mobile-nav" aria-label="J·MOS 모바일 하단 메뉴">
+    <button class="mobile-bottom-nav__btn is-active" data-tab="invest" id="mobile-tab-invest">
+      <span class="mobile-bottom-nav__num">📊</span>
+      <span>투자</span>
+    </button>
+    <button class="mobile-bottom-nav__btn" data-tab="triage" id="mobile-tab-triage">
+      <span class="mobile-bottom-nav__num">✦</span>
+      <span>삶의홈</span>
     </button>
     <button class="mobile-bottom-nav__btn" data-tab="thoughts" id="mobile-tab-thoughts">
-      <span class="mobile-bottom-nav__num">02</span>
-      <span>생각·참고</span>
-    </button>
-    <button class="mobile-bottom-nav__btn" data-tab="investing" id="mobile-tab-investing">
-      <span class="mobile-bottom-nav__num">03</span>
-      <span>투자·DCF</span>
+      <span class="mobile-bottom-nav__num">💡</span>
+      <span>생각</span>
     </button>
     <button class="mobile-bottom-nav__btn" data-tab="explorer" id="mobile-tab-explorer">
-      <span class="mobile-bottom-nav__num">04</span>
-      <span>볼트전체</span>
+      <span class="mobile-bottom-nav__num">📁</span>
+      <span>볼트</span>
     </button>
   </nav>
 
   <footer class="ob-footer">
     <div class="ob-footer__base">
-      <div><strong>J·MOS // RESEARCH &amp; VALUATION TERMINAL</strong> — RAW STRUCTURE. DEEP WATER. CLEAR SIGNALS.</div>
-      <div id="footer-meta">J·MOS · DAMODARAN DCF · MARTHINSEN 3-SECTOR MACRO · GOOGLE DRIVE SYNC</div>
+      <div style="display:inline-flex;align-items:center;gap:8px;">
+        <span class="jmos-three-stars" aria-hidden="true">
+          <svg width="11" height="11" viewBox="0 0 24 24"><polygon points="12.0,1.4 14.7,8.3 22.1,8.7 16.4,13.4 18.2,20.6 12.0,16.6 5.8,20.6 7.6,13.4 1.9,8.7 9.3,8.3" fill="url(#tl-lock-prism)"/></svg>
+          <svg width="13" height="13" viewBox="0 0 24 24"><polygon points="12.0,1.4 14.7,8.3 22.1,8.7 16.4,13.4 18.2,20.6 12.0,16.6 5.8,20.6 7.6,13.4 1.9,8.7 9.3,8.3" fill="url(#tl-lock-prism)"/></svg>
+          <svg width="11" height="11" viewBox="0 0 24 24"><polygon points="12.0,1.4 14.7,8.3 22.1,8.7 16.4,13.4 18.2,20.6 12.0,16.6 5.8,20.6 7.6,13.4 1.9,8.7 9.3,8.3" fill="url(#tl-lock-prism)"/></svg>
+        </span>
+        <span><strong style="color:var(--ink-1); letter-spacing:0.1em;">J·MOS</strong> · Personal Macro, Alpha &amp; Life OS — Signed by JM</span>
+      </div>
+      <div id="footer-meta">VAULT: EXON6/OBSIDIAN-VAULT · DATA: TRUTHLINE LIVE BACKEND · ₩0 PERSONAL WORKBENCH</div>
     </div>
   </footer>
+
+  <!-- Global Quick Capture & AI Auto-Classify Modal -->
+  <div class="modal-backdrop" id="jmos-capture-modal" role="dialog" aria-modal="true" aria-label="J·MOS 초간단 빠른 수집 · AI 자동 분류">
+    <div class="modal" style="max-width:660px;">
+      <div class="modal-header">
+        <span>＋ J·MOS 초간단 수집함 · AI 자동 분류 (Obsidian 볼트 직결)</span>
+        <button class="ob-btn ob-btn--xs" id="btn-close-capture">CLOSE [ESC]</button>
+      </div>
+      <div class="modal-body" id="jmos-capture-body"></div>
+    </div>
+  </div>
+
+  <!-- Curated Public Research Channel Manager (publish: true) -->
+  <div class="modal-backdrop" id="jmos-public-modal" role="dialog" aria-modal="true" aria-label="J·MOS 선별 공개 리서치 채널 관리">
+    <div class="modal" style="max-width:760px;">
+      <div class="modal-header">
+        <span>🌐 J·MOS Public Desk · 선별 공개 리서치 채널 (publish: true)</span>
+        <button class="ob-btn ob-btn--xs" onclick="document.getElementById('jmos-public-modal').classList.remove('open')">CLOSE [ESC]</button>
+      </div>
+      <div class="modal-body" id="jmos-public-body"></div>
+    </div>
+  </div>
 
   <!-- Search Modal -->
   <div class="modal-backdrop" id="search-modal">
     <div class="modal">
       <div class="modal-header">
-        <span>SEARCH // J·MOS 한·영 교차 전체 검색</span>
+        <span>J·MOS SEARCH · 볼트 전체 검색</span>
         <button class="ob-btn ob-btn--xs" id="btn-close-search">CLOSE [ESC]</button>
       </div>
       <div class="modal-body">
-        <input type="text" class="input" id="search-input" placeholder="QUERY: 엔비디아, NVDA, 브로드컴, MSFT, 다모다란, 매크로, 베라루빈..." autocomplete="off" />
+        <input type="text" class="input" id="search-input" placeholder="QUERY: NVDA, 매크로, 다모다란, VERA RUBIN, 포카요케, 할일..." autocomplete="off" />
         <div id="search-results" style="margin-top:16px;"></div>
       </div>
     </div>
   </div>
 
-  <!-- Auth & Security Modal (Activated in private mode or ?auth=1) -->
+  <!-- Auth & Security Modal -->
   <div class="modal-backdrop" id="auth-modal">
     <div class="modal">
       <div class="modal-header">
-        <span>AUTH // J·MOS 비공개 GITHUB 볼트 연결</span>
+        <span>J·MOS AUTH · 비공개 GITHUB 볼트 연결</span>
         <button class="ob-btn ob-btn--xs" id="btn-close-auth">CLOSE [✕]</button>
       </div>
       <div class="modal-body" id="auth-modal-body"></div>
@@ -95,9 +191,12 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="config.js"></script>
   <script src="v2.js"></script>
-  <script src="desk.js"></script>
   <script src="app.js"></script>
+  <script src="jmos-research.js"></script>
+  <script src="jmos-v18.js"></script>
+  <script src="jmos-v19.js"></script>
+  <script src="./theme/nebula-engine.js"></script>
+  <script src="./theme/sigma-os-theme-bridge.js"></script>
 </body>
 </html>

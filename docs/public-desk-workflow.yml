@@ -1,0 +1,58 @@
+# J·MOS Curated Public Research Channel Workflow Template (v18 #7)
+# 나중에 소수 종목 분석글을 공개 채널로 발행하고 싶을 때
+# 이 파일을 비공개 볼트(.github/workflows/jmos-public-desk.yml)에 복사하면
+# 오직 `publish: true`가 명시된 마크다운 노트만 선별해 공개 리서치 사이트로 빌드합니다.
+name: J·MOS Public Research Desk (publish=true only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '6. Resources/Stocks/**'
+      - '10. Equity Desk/01_Macro_Desk/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build-public-desk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract ONLY notes with frontmatter publish=true
+        run: |
+          python3 - <<'PY'
+          import html, json, re
+          from pathlib import Path
+
+          out = Path("dist_public")
+          out.mkdir(exist_ok=True)
+          published = []
+
+          for p in sorted(Path(".").rglob("*.md")):
+              if any(part.startswith(".") for part in p.parts):
+                  continue
+              raw = p.read_text(encoding="utf-8", errors="ignore")
+              m = re.match(r"^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$", raw)
+              if not m:
+                  continue
+              fm, body = m.group(1), m.group(2)
+              if not re.search(r"^publish:\s*true\s*$", fm, flags=re.M):
+                  continue
+              title = p.stem
+              tm = re.search(r"^ticker:\s*(.+)$", fm, flags=re.M)
+              ticker = tm.group(1).strip().strip('"\'') if tm else "RESEARCH"
+              published.append({"title": title, "ticker": ticker, "body": body})
+
+          print(f"Found {len(published)} publish=true notes (all private notes excluded).")
+          cards = "\n".join(
+              f"<article><span>{html.escape(x['ticker'])}</span><h2>{html.escape(x['title'])}</h2><pre>{html.escape(x['body'])}</pre></article>"
+              for x in published
+          )
+          (out / "index.html").write_text(
+              f"<!doctype html><html lang='ko'><meta charset='utf-8'><title>J·MOS Public Desk</title><body><h1>★★★ J·MOS Public Research Desk</h1>{cards}</body></html>",
+              encoding="utf-8",
+          )
+          PY
