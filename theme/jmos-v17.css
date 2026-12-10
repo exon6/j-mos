@@ -1086,6 +1086,54 @@ button.jmos-tape-item:hover {
   }
 }
 
+/* =========================================================================
+   J·MOS v19.2 Clean Editorial Wikilink (Replaces broken multiline purple pill box)
+========================================================================= */
+body.sigma-v15-active .wikilink {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  padding: 0 2px !important;
+  color: var(--brand-bright) !important;
+  font-weight: 600 !important;
+  text-decoration: underline !important;
+  text-decoration-color: rgba(167, 139, 250, 0.42) !important;
+  text-decoration-thickness: 1.5px !important;
+  text-underline-offset: 3px !important;
+  transition: color 0.14s ease, background 0.14s ease, text-decoration-color 0.14s ease !important;
+}
+[data-theme="light"] body.sigma-v15-active .wikilink {
+  color: #5B21B6 !important;
+  text-decoration-color: rgba(109, 40, 217, 0.32) !important;
+}
+body.sigma-v15-active .wikilink:hover {
+  background: rgba(139, 92, 246, 0.14) !important;
+  color: #DDD6FE !important;
+  text-decoration-color: currentColor !important;
+}
+[data-theme="light"] body.sigma-v15-active .wikilink:hover {
+  background: rgba(109, 40, 217, 0.09) !important;
+  color: #4C1D95 !important;
+  text-decoration-color: #4C1D95 !important;
+}
+/* Inside tables (Tasks, Inbox, Wiki lists): calm ink text with crisp hover accent (zero broken pill wrap!) */
+body.sigma-v15-active .ob-table .wikilink {
+  color: var(--ink-1) !important;
+  font-weight: 600 !important;
+  text-decoration-color: rgba(167, 139, 250, 0.35) !important;
+}
+[data-theme="light"] body.sigma-v15-active .ob-table .wikilink {
+  color: #1E1B4B !important;
+  text-decoration-color: rgba(109, 40, 217, 0.28) !important;
+}
+body.sigma-v15-active .ob-table .wikilink:hover {
+  color: var(--brand-bright) !important;
+  text-decoration-color: currentColor !important;
+}
+[data-theme="light"] body.sigma-v15-active .ob-table .wikilink:hover {
+  color: #6D28D9 !important;
+}
+
 @media (max-width: 768px) {
   #toast {
     bottom: 72px !important;

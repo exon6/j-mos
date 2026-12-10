@@ -34,7 +34,7 @@
     macroPulse: null,
     conflicts: [],
     remoteShas: {},
-    activeTab: "invest",
+    activeTab: "triage",
     investSubtab: "overview", // overview | macro | alpha | vault_desk
     thoughtFilter: "all",
     investingSubtab: "valuation",
@@ -936,7 +936,11 @@
       }
       return `<a class="wikilink" data-search-query="${esc(cleanName)}">${label}</a>`;
     });
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener" class="wikilink">$1 ↗</a>');
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, (_, lbl, href) => {
+      const cleanLbl = lbl.trim();
+      const suffix = cleanLbl.endsWith("↗") ? "" : " ↗";
+      return `<a href="${href}" target="_blank" rel="noopener" class="wikilink wikilink--ext">${cleanLbl}${suffix}</a>`;
+    });
     return s;
   }
 
@@ -2261,7 +2265,7 @@
     } else if (["triage", "thoughts", "explorer"].includes(tabId)) {
       state.activeTab = tabId;
     } else {
-      state.activeTab = "invest";
+      state.activeTab = "triage";
     }
   }
 
@@ -2274,6 +2278,11 @@
     document.querySelectorAll(".ob-nav__link, .mobile-bottom-nav__btn").forEach((btn) => {
       btn.classList.toggle("is-active", btn.getAttribute("data-tab") === state.activeTab);
     });
+    // Show scrolling stock ticker tape ONLY on 투자 대시보드 (hidden on 홈, 생각·참고, 볼트·위키)
+    const tapeBar = document.getElementById("jmos-tape-bar");
+    if (tapeBar) {
+      tapeBar.style.display = state.activeTab === "invest" ? "flex" : "none";
+    }
     const container = document.getElementById("view-container");
     if (!container) return;
 
@@ -2289,12 +2298,10 @@
       }
     }
 
-    // Private Obsidian Vault tabs:
-    // - locked: all non-invest tabs require AUTH
-    // - public_readonly: thoughts & explorer open read-only (325 filtered research/wiki notes),
-    //   while triage (✦ 삶의 홈: Inbox/Daily/Tasks) strictly requires private AUTH!
-    if (state.mode === "locked" || (state.mode === "public_readonly" && state.activeTab === "triage")) {
-      document.title = state.activeTab === "triage" ? "🔒 삶의 홈 인증 · J·MOS" : "J·MOS — Personal Macro, Alpha & Life OS";
+    // Zero-auth hybrid mode: 홈 / 생각·참고 / 볼트·위키 ALL open in public_readonly mode (325 filtered notes).
+    // Only fully locked mode (no vault-index.json and no PAT) displays renderLockedView().
+    if (state.mode === "locked") {
+      document.title = "J·MOS — Personal Macro, Alpha & Life OS";
       container.innerHTML = renderLockedView();
       return;
     }
@@ -2319,7 +2326,7 @@
       }
     } else {
       state.activeTab = "triage";
-      document.title = "✦ 삶의 홈 · J·MOS";
+      document.title = "✦ 홈 · J·MOS";
       if (window.JMOS_V19 && typeof window.JMOS_V19.renderLifeHomeView === "function") {
         window.JMOS_V19.renderLifeHomeView(container);
       } else {
@@ -2607,7 +2614,7 @@
   function bindEvents() {
     document.addEventListener("click", async (e) => {
       const target = e.target.closest(
-        "#connection-badge,[data-tab],[data-jump-tab],[data-note-path],[data-search-query],[data-thought-filter],[data-inv-sub],[data-cockpit-ticker],[data-wiki-filter],[data-toggle-folder],[data-chart-ticker],[data-chart-idx],[data-graph-depth],[data-cal-date],[data-remove-clip-idx],[data-hub-ticker],[data-hub-theme],[data-fm-action],[data-review-done],button"
+        "#connection-badge,#brand-home,[data-tab],[data-jump-tab],[data-note-path],[data-search-query],[data-thought-filter],[data-inv-sub],[data-cockpit-ticker],[data-wiki-filter],[data-toggle-folder],[data-chart-ticker],[data-chart-idx],[data-graph-depth],[data-cal-date],[data-remove-clip-idx],[data-hub-ticker],[data-hub-theme],[data-fm-action],[data-review-done],button"
       );
       if (!target) return;
 
@@ -2794,8 +2801,7 @@
 
       const id = target.id;
       if (id === "brand-home") {
-        state.activeTab = "invest";
-        state.investSubtab = "overview";
+        state.activeTab = "triage";
         renderAll();
       } else if (id === "btn-open-capture" || id === "btn-triage-open-capture") {
         if (window.JMOS && window.JMOS.openCaptureModal) {

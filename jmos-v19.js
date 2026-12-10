@@ -302,11 +302,17 @@
     const ingestClips = notes.filter((n) => n.top_folder === 'Clippings' && !n.has_source_backlink);
 
     container.innerHTML = `
-      <!-- 1. Pure Life OS Today Hero -->
+      ${st.isPublicReadonly ? `
+        <div class="jmos-vault-ribbon">
+          <span>📖 <strong>홈 무인증 열람 중</strong> (공개 연구·생각·클리핑 ${notes.length}건 로드됨) — 사적 <code>0. Inbox · 1. Daily Note · 5. Tasks</code> 볼트 동기화 및 저장은 <strong>AUTH 🔒 연결</strong> 시 활성화됩니다.</span>
+          <button type="button" class="ob-btn ob-btn--xs" onclick="window.__JMOS_VAULT__.openAuthModal()">AUTH 🔒 연결</button>
+        </div>
+      ` : ''}
+      <!-- 1. Pure Home Today Hero -->
       <section class="ob-card ob-card--elevated jmos-life-hero" style="margin-bottom:14px;">
         <div class="ob-card__body" style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
           <div>
-            <div class="jmos-kicker">J·MOS LIFE OS · 오늘의 집중 · 생각 정리 · 습관</div>
+            <div class="jmos-kicker">J·MOS HOME · 오늘의 집중 · 생각 정리 · 습관</div>
             <div style="font-size:20px;font-weight:800;margin-top:3px;color:var(--ink-1);">✦ ${esc(koreanTodayFull())}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
               <span class="ob-badge ob-badge--low">☑ 오늘 할 일 ${todayDone}/${todayTasks.length}</span>
@@ -386,7 +392,7 @@
                     <div style="font-size:11.5px;color:var(--ink-3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(n.props.summary || (n.body || '').replace(/^#+\s.*$/gm, '').trim().slice(0, 90))}</div>
                   </div>
                   <div style="display:flex;gap:5px;flex-shrink:0;">
-                    <button type="button" class="ob-btn ob-btn--xs ob-btn--primary" data-fm-action="promote_perm" data-fm-path="${esc(n.path)}" title="영구 생각 노트로 승격">✦ 영구승격</button>
+                    ${!st.isPublicReadonly ? `<button type="button" class="ob-btn ob-btn--xs ob-btn--primary" data-fm-action="promote_perm" data-fm-path="${esc(n.path)}" title="영구 생각 노트로 승격">✦ 영구승격</button>` : ''}
                     <button type="button" class="ob-btn ob-btn--xs" data-note-path="${esc(n.path)}">열기</button>
                   </div>
                 </div>
