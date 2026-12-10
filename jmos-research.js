@@ -1964,9 +1964,9 @@
   });
 
   // Sync TradingView chart theme automatically when Dark/Light theme changes
-  let lastTvTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+  let lastTvTheme = document.documentElement.getAttribute('data-theme') || 'light';
   new MutationObserver(() => {
-    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    const cur = document.documentElement.getAttribute('data-theme') || 'light';
     if (cur !== lastTvTheme) {
       lastTvTheme = cur;
       const v = V();

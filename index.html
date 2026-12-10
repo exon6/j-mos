@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="dark" data-glass="standard" data-market="us">
+<html lang="ko" data-theme="light" data-glass="standard" data-market="us">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>J·MOS — Personal Macro, Alpha &amp; Life OS</title>
   <meta name="description" content="J·MOS — 글로벌 매크로 분석, QLD 코어 &amp; 팔로우 주도주 정밀 진단, Seeking Alpha 클리핑 및 개인 삶의 OS · 생각 확장 워크스페이스" />
-  <meta name="theme-color" content="#0B0F1C" />
+  <meta name="theme-color" content="#F7F8FC" />
   <link rel="icon" type="image/png" href="./assets/jmos-favicon-64.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="192x192" href="./assets/jmos-icon-192.png" />
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="./theme/sigma-os-v15.css" />
-  <link rel="stylesheet" href="./theme/jmos-v17.css?v=19.2" />
+  <link rel="stylesheet" href="./theme/jmos-v17.css?v=19.3" />
 </head>
 <body>
   <svg style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;" aria-hidden="true">
@@ -58,7 +58,7 @@
       <button class="ob-btn ob-btn--primary ob-btn--sm" id="btn-open-capture" title="빠른 메모 · 매크로/종목 웹클리핑 (Ctrl+Shift+N)" data-pulse-color="prism">＋ 클리핑</button>
       <button class="ob-btn ob-btn--sm" id="btn-open-auth" title="비공개 GitHub 볼트 연결 및 동기화" data-pulse-color="violet">🔒</button>
       <button class="ob-btn ob-btn--sm" id="btn-open-search" title="볼트 전체 검색 (Ctrl+K)" data-pulse-color="violet">🔍</button>
-      <button class="ob-btn ob-btn--sm" id="btn-jmos-theme-toggle" type="button" title="다크 / 화이트 테마 전환">☀</button>
+      <button class="ob-btn ob-btn--sm" id="btn-jmos-theme-toggle" type="button" title="다크 테마로 전환">☾</button>
 
       <div class="jmos-pop-wrap">
         <button class="ob-btn ob-btn--sm" id="btn-jmos-settings" type="button" title="화면 · 유리 · 셰이더 · 볼트 설정" aria-expanded="false" aria-controls="jmos-settings-popover">⚙</button>
@@ -70,8 +70,8 @@
           <div class="jmos-pop-row">
             <span class="jmos-pop-lbl">테마 모드</span>
             <div class="seg-group">
-              <button class="seg-btn active" type="button" data-set-theme="dark">다크</button>
-              <button class="seg-btn" type="button" data-set-theme="light">화이트</button>
+              <button class="seg-btn" type="button" data-set-theme="dark">다크</button>
+              <button class="seg-btn active" type="button" data-set-theme="light">화이트</button>
             </div>
           </div>
           <div class="jmos-pop-row">
@@ -191,12 +191,12 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="v2.js?v=19.2"></script>
-  <script src="app.js?v=19.2"></script>
-  <script src="jmos-research.js?v=19.2"></script>
-  <script src="jmos-v18.js?v=19.2"></script>
-  <script src="jmos-v19.js?v=19.2"></script>
-  <script src="./theme/nebula-engine.js"></script>
-  <script src="./theme/sigma-os-theme-bridge.js"></script>
+  <script src="v2.js?v=19.3"></script>
+  <script src="app.js?v=19.3"></script>
+  <script src="jmos-research.js?v=19.3"></script>
+  <script src="jmos-v18.js?v=19.3"></script>
+  <script src="jmos-v19.js?v=19.3"></script>
+  <script src="./theme/nebula-engine.js?v=19.3"></script>
+  <script src="./theme/sigma-os-theme-bridge.js?v=19.3"></script>
 </body>
 </html>

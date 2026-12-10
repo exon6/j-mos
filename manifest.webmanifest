@@ -6,8 +6,8 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#060711",
-  "theme_color": "#0B0F1C",
+  "background_color": "#F7F8FC",
+  "theme_color": "#F7F8FC",
   "icons": [
     {
       "src": "./assets/jmos-icon-192.png",

@@ -3329,7 +3329,15 @@
 
   /* -------------------- Init -------------------- */
   function init() {
-    const savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || "dark";
+    const THEME_DEFAULT_VER_KEY = "jmos_theme_default_ver";
+    const THEME_DEFAULT_VER = "19.3-light";
+    let savedTheme = localStorage.getItem(STORAGE_KEYS.theme);
+    if (localStorage.getItem(THEME_DEFAULT_VER_KEY) !== THEME_DEFAULT_VER) {
+      savedTheme = "light";
+      localStorage.setItem(STORAGE_KEYS.theme, "light");
+      localStorage.setItem(THEME_DEFAULT_VER_KEY, THEME_DEFAULT_VER);
+    }
+    savedTheme = savedTheme === "dark" ? "dark" : "light";
     const savedMarket = localStorage.getItem(STORAGE_KEYS.market) || "us";
     document.documentElement.setAttribute("data-theme", savedTheme);
     document.documentElement.setAttribute("data-market", savedMarket);

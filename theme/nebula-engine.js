@@ -48,7 +48,7 @@
 
   class TruthlineBgEngine {
     constructor(options = {}) {
-      this.theme = options.theme || document.documentElement.getAttribute('data-theme') || 'dark';
+      this.theme = options.theme || document.documentElement.getAttribute('data-theme') || 'light';
       this.mode = options.mode || 'nebula'; // 'nebula' | 'wave' | 'orb'
       this.density = FIXED_DENSITY; // Locked 100K
       this.motion = FIXED_MOTION;   // Locked active

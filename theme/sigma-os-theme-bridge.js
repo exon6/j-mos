@@ -11,6 +11,8 @@
   const KEY = 'truth_os_v16_cfg';
   const GLASS_VER_KEY = 'tl_glass_ver';
   const GLASS_VER = '15.13';
+  const THEME_DEFAULT_VER_KEY = 'jmos_theme_default_ver';
+  const THEME_DEFAULT_VER = '19.3-light';
   const LEGACY_KEY = 'truth_os_v15_cfg';
   const OLDER_KEY = 'sigma_v15_cfg';
   const NATIVE_THEME_KEY = 'sigma_web_theme_v2';
@@ -36,10 +38,20 @@
     } catch (_) {
       raw = {};
     }
+    let isMigratedTheme = false;
+    try {
+      isMigratedTheme = localStorage.getItem(THEME_DEFAULT_VER_KEY) === THEME_DEFAULT_VER;
+      if (!isMigratedTheme) {
+        localStorage.setItem(THEME_DEFAULT_VER_KEY, THEME_DEFAULT_VER);
+        localStorage.setItem(NATIVE_THEME_KEY, 'light');
+      }
+    } catch (_) {}
     const nativeTheme = localStorage.getItem(NATIVE_THEME_KEY);
-    const theme = (nativeTheme === 'dark' || nativeTheme === 'light')
-      ? nativeTheme
-      : (raw.theme === 'light' ? 'light' : 'dark');
+    const theme = !isMigratedTheme
+      ? 'light'
+      : ((nativeTheme === 'dark' || nativeTheme === 'light')
+        ? nativeTheme
+        : (raw.theme === 'dark' ? 'dark' : 'light'));
     // Default glass for v15.13+ is 'standard'; honor saved glass once migrated to v15.13
     const glass = (isMigratedV1513 && VALID_GLASS.includes(raw.glass)) ? raw.glass : 'standard';
     const mode = (raw.mode === 'nebula' || raw.mode === 'wave' || raw.mode === 'orb') ? raw.mode : 'nebula';
@@ -109,6 +121,8 @@
     document.documentElement.setAttribute('data-theme', cfg.theme);
     document.documentElement.setAttribute('data-glass', cfg.glass);
     document.body.classList.add('sigma-v15-active');
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', cfg.theme === 'dark' ? '#0B0F1C' : '#F7F8FC');
     syncingAttr = false;
 
     if (engine) {
