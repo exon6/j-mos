@@ -3,7 +3,7 @@
   "use strict";
 
   const REPO_DEFAULT = "exon6/obsidian-vault";
-  const SHELL_REPO = "exon6/sigma-os";
+  const SHELL_REPO = "exon6/j-mos";
   const STORAGE_KEYS = {
     theme: "sigma_web_theme_v2",
     market: "sigma_web_market",
