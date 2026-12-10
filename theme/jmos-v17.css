@@ -1087,51 +1087,358 @@ button.jmos-tape-item:hover {
 }
 
 /* =========================================================================
-   J·MOS v19.2 Clean Editorial Wikilink (Replaces broken multiline purple pill box)
+   J·MOS v19.4 High-Visibility Clean Wikilink + Light-Mode Contrast Polish
+   (Preserves full lavender/violet pop WITHOUT broken multiline border pills)
 ========================================================================= */
+[data-theme="light"] {
+  --brand-bright: #6D28D9;
+  --ai: #6D28D9;
+  --warning: #B45309;
+}
+body.sigma-v15-active .ob-badge--low {
+  background: var(--sig-valid-bg) !important;
+  border-color: var(--sig-valid-border) !important;
+  color: var(--sig-valid-text) !important;
+}
+body.sigma-v15-active .ob-table td {
+  line-height: 1.72;
+}
+body.sigma-v15-active .ob-table td.ob-mono,
+body.sigma-v15-active .val-table td.ob-mono {
+  white-space: nowrap;
+}
 body.sigma-v15-active .wikilink {
-  background: transparent !important;
+  display: inline;
+  background: rgba(139, 92, 246, 0.22) !important;
   border: 0 !important;
-  border-radius: 3px !important;
-  padding: 0 2px !important;
-  color: var(--brand-bright) !important;
+  border-radius: 5px !important;
+  padding: 1px 6px !important;
+  color: #DDD6FE !important;
   font-weight: 600 !important;
-  text-decoration: underline !important;
-  text-decoration-color: rgba(167, 139, 250, 0.42) !important;
-  text-decoration-thickness: 1.5px !important;
-  text-underline-offset: 3px !important;
-  transition: color 0.14s ease, background 0.14s ease, text-decoration-color 0.14s ease !important;
+  text-decoration: none !important;
+  box-shadow: inset 0 -2px 0 rgba(196, 181, 253, 0.58) !important;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease !important;
 }
 [data-theme="light"] body.sigma-v15-active .wikilink {
+  background: rgba(124, 58, 237, 0.13) !important;
   color: #5B21B6 !important;
-  text-decoration-color: rgba(109, 40, 217, 0.32) !important;
+  box-shadow: inset 0 -2px 0 rgba(109, 40, 217, 0.45) !important;
 }
 body.sigma-v15-active .wikilink:hover {
-  background: rgba(139, 92, 246, 0.14) !important;
-  color: #DDD6FE !important;
-  text-decoration-color: currentColor !important;
+  background: rgba(139, 92, 246, 0.36) !important;
+  color: #F5F3FF !important;
+  box-shadow: inset 0 -2px 0 #DDD6FE !important;
 }
 [data-theme="light"] body.sigma-v15-active .wikilink:hover {
-  background: rgba(109, 40, 217, 0.09) !important;
+  background: rgba(124, 58, 237, 0.23) !important;
   color: #4C1D95 !important;
-  text-decoration-color: #4C1D95 !important;
+  box-shadow: inset 0 -2px 0 #5B21B6 !important;
 }
-/* Inside tables (Tasks, Inbox, Wiki lists): calm ink text with crisp hover accent (zero broken pill wrap!) */
+/* Inside tables: keep identical vivid visibility with crisp cloned multiline wrap */
 body.sigma-v15-active .ob-table .wikilink {
-  color: var(--ink-1) !important;
+  background: rgba(139, 92, 246, 0.20) !important;
+  color: #DDD6FE !important;
   font-weight: 600 !important;
-  text-decoration-color: rgba(167, 139, 250, 0.35) !important;
+  box-shadow: inset 0 -2px 0 rgba(196, 181, 253, 0.52) !important;
 }
 [data-theme="light"] body.sigma-v15-active .ob-table .wikilink {
-  color: #1E1B4B !important;
-  text-decoration-color: rgba(109, 40, 217, 0.28) !important;
+  background: rgba(124, 58, 237, 0.12) !important;
+  color: #5B21B6 !important;
+  box-shadow: inset 0 -2px 0 rgba(109, 40, 217, 0.42) !important;
 }
 body.sigma-v15-active .ob-table .wikilink:hover {
-  color: var(--brand-bright) !important;
-  text-decoration-color: currentColor !important;
+  background: rgba(139, 92, 246, 0.34) !important;
+  color: #FFFFFF !important;
 }
 [data-theme="light"] body.sigma-v15-active .ob-table .wikilink:hover {
-  color: #6D28D9 !important;
+  background: rgba(124, 58, 237, 0.22) !important;
+  color: #4C1D95 !important;
+}
+
+/* =========================================================================
+   J·MOS v19.4 Home Upgrades (A1 Quick Triage · A2 Top One Thing & Habits · A3 Radar · A4 1-Line Invest)
+========================================================================= */
+.jmos-home-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.jmos-home-focus-box {
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.jmos-habit-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.jmos-habit-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--glass-card);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.jmos-habit-chip:hover {
+  border-color: var(--brand-bright);
+  color: var(--ink-1);
+}
+.jmos-habit-chip.is-done {
+  background: var(--sig-valid-bg);
+  border-color: var(--sig-valid-border);
+  color: var(--sig-valid-text);
+}
+.jmos-habit-check {
+  font-weight: 800;
+  font-size: 12.5px;
+}
+
+.jmos-home-invest-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--glass-card);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+}
+.jmos-home-invest-line:hover {
+  border-color: var(--brand-bright);
+  background: var(--glass-hover);
+  transform: translateY(-1px);
+}
+.jmos-home-invest-line__items {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jmos-triage-item {
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.jmos-triage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.jmos-radar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.jmos-radar-tile {
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.jmos-radar-tile:hover,
+.jmos-radar-tile.is-active {
+  border-color: var(--brand-bright);
+  background: var(--glass-hover);
+}
+.jmos-radar-drawer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+@media (max-width: 900px) {
+  .jmos-home-hero-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .jmos-radar-grid {
+    grid-template-columns: 1fr;
+  }
+  .jmos-habit-chips {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================================
+   J·MOS v19.4 Thoughts Studio Upgrades (B1 5-Stage Pipeline · B2 Split Studio · B3 MOC · B4 Publish Draft)
+========================================================================= */
+.jmos-zk-pipeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.jmos-zk-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  cursor: pointer;
+  transition: all 0.14s ease;
+  text-align: left;
+}
+.jmos-zk-step:hover {
+  border-color: var(--brand-bright);
+  background: var(--glass-hover);
+}
+.jmos-zk-step.is-active {
+  border-color: var(--brand);
+  background: rgba(124, 58, 237, 0.13);
+  box-shadow: 0 2px 10px rgba(124, 58, 237, 0.14);
+}
+.jmos-zk-step__num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--brand-bright);
+  letter-spacing: 0.04em;
+}
+.jmos-zk-step__lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-1);
+}
+.jmos-zk-step__cnt {
+  position: absolute;
+  top: 9px;
+  right: 11px;
+  font-size: 15px;
+  color: var(--brand-bright);
+}
+
+.jmos-studio-panel {
+  border-color: var(--border-strong) !important;
+}
+.jmos-studio-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.35fr);
+  gap: 14px;
+  align-items: start;
+}
+.jmos-studio-seed {
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+}
+.jmos-studio-seed-body {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-1);
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--field);
+  border-left: 3px solid var(--brand);
+  max-height: 310px;
+  overflow-y: auto;
+}
+.jmos-studio-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.jmos-studio-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.jmos-studio-meta-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.jmos-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-1);
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  cursor: pointer;
+}
+
+.jmos-moc-banner {
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--border-strong);
+  background: var(--glass-card);
+}
+.jmos-moc-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+.jmos-moc-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--glass-surface);
+  cursor: pointer;
+}
+.jmos-moc-pick.is-checked {
+  border-color: var(--brand);
+  background: rgba(124, 58, 237, 0.11);
+}
+
+@media (max-width: 960px) {
+  .jmos-zk-pipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jmos-studio-split {
+    grid-template-columns: 1fr;
+  }
+  .jmos-moc-list {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 768px) {

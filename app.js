@@ -941,6 +941,13 @@
       const suffix = cleanLbl.endsWith("↗") ? "" : " ↗";
       return `<a href="${href}" target="_blank" rel="noopener" class="wikilink wikilink--ext">${cleanLbl}${suffix}</a>`;
     });
+    s = s.replace(/\[([^\]]+)\]\((obsidian:\/\/[^)]+)\)/g, (_, lbl, href) => {
+      const cleanLbl = lbl.trim();
+      if (href === "obsidian://daily") {
+        return `<a href="javascript:void(0)" onclick="window.JMOS_V19 && window.JMOS_V19.openOrCreateTodayDaily()" class="wikilink">${cleanLbl}</a>`;
+      }
+      return `<a href="${href}" class="wikilink">${cleanLbl} ↗</a>`;
+    });
     return s;
   }
 
