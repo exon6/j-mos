@@ -498,7 +498,9 @@
         <span>
           ${st.token
             ? `📤 미동기화 로컬 클리핑 <strong>${pending}건</strong>이 있습니다.`
-            : `🔒 비공개 Obsidian 볼트 미연결 상태 — 지금도 모든 매크로·종목 분석과 로컬 클리핑이 가능하며, <strong>AUTH 연결</strong> 시 GitHub 볼트에 자동 저장됩니다.${pending ? ` (대기 ${pending}건)` : ''}`}
+            : (st.mode === 'public_readonly'
+              ? `📖 <strong>공개 연구·위키 ${st.notes.length}건 무인증 열람 중</strong> — 삶의 홈·편집·볼트 커밋은 <strong>AUTH 🔒 연결</strong> 시 활성화됩니다.${pending ? ` (로컬 대기 ${pending}건)` : ''}`
+              : `🔒 비공개 Obsidian 볼트 미연결 상태 — 지금도 모든 매크로·종목 분석과 로컬 클리핑이 가능하며, <strong>AUTH 연결</strong> 시 GitHub 볼트에 자동 저장됩니다.${pending ? ` (대기 ${pending}건)` : ''}`)}
         </span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${st.token && pending
@@ -1342,6 +1344,15 @@
               ${JSTATE.chartMode === 'tradingview'
                 ? `<div id="jmos-tv-host" class="jmos-tv-box"></div>`
                 : `<div class="jmos-subpanel">${buildDualAnchorSvg(detail, snapRow)}</div>`}
+              ${window.SIGMA_V2 && window.SIGMA_V2.hasEarningsSeries && window.SIGMA_V2.hasEarningsSeries(sym) ? `
+                <details style="margin-top:12px;">
+                  <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--brand-bright);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span>📊 볼트 SEC XBRL · 어닝콜 분기 실적 시계열 차트 보기 (${esc(sym)})</span>
+                    <button type="button" class="ob-btn ob-btn--xs" data-cockpit-ticker="${esc(sym)}" onclick="event.stopPropagation();">🎯 ${esc(sym)} 볼트 1화면 코크핏 →</button>
+                  </summary>
+                  <div style="margin-top:10px;">${window.SIGMA_V2.renderEarningsChartPanel(sym)}</div>
+                </details>
+              ` : ''}
             </div>
           </div>
 

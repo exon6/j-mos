@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const EARNINGS_SERIES = {
+  let EARNINGS_SERIES = {
     NVDA: {
       title: "NVIDIA (NVDA) // Q1 FY25 – Q3 FY27 (11 QUARTERS + Q4E)",
       unit: "$B",
@@ -150,6 +150,7 @@
   const v2State = {
     chartTicker: "NVDA",
     chartSelectedIdx: 10, // default latest quarter
+    earningsUpdatedAt: "",
     graphDepth: 1, // 1 | 2 | 99 (global)
     splitActive: false,
     splitRightPath: "6. Resources/Thoughts/눈앞의 작은 이득보다 규칙을 지키는 쪽이 결국 이득이 된다.md",
@@ -185,15 +186,18 @@
   /* ========================================================================
      1. 6-STOCK EARNINGS & CAPEX TIME-SERIES INTERACTIVE SVG CHART (TRUTHLINE Editorial)
      ======================================================================== */
-  function renderEarningsChartPanel() {
-    const cfg = EARNINGS_SERIES[v2State.chartTicker] || EARNINGS_SERIES.NVDA;
+  function renderEarningsChartPanel(forcedTicker) {
+    const activeTkr = (forcedTicker && EARNINGS_SERIES[String(forcedTicker).toUpperCase()])
+      ? String(forcedTicker).toUpperCase()
+      : (EARNINGS_SERIES[v2State.chartTicker] ? v2State.chartTicker : Object.keys(EARNINGS_SERIES)[0] || "NVDA");
+    const cfg = EARNINGS_SERIES[activeTkr] || EARNINGS_SERIES.NVDA;
     const nQ = cfg.quarters.length;
-    const selIdx = Math.min(Math.max(0, v2State.chartSelectedIdx), nQ - 1);
+    const selIdx = forcedTicker ? nQ - 1 : Math.min(Math.max(0, v2State.chartSelectedIdx), nQ - 1);
     const isLight = isLightTheme();
 
     // Parse title cleanly without legacy '//' slash syntax
     const titleParts = String(cfg.title || "").split(/\s*\/\/\s*/);
-    const companyHeading = titleParts[0] || v2State.chartTicker;
+    const companyHeading = titleParts[0] || activeTkr;
     const rangeSubtitle = titleParts[1] || "";
 
     // Compute min/max across all series
@@ -352,19 +356,19 @@
       <section class="tl-ts-panel">
         <div class="tl-ts-head">
           <div>
-            <div class="tl-eyebrow">TIME-SERIES · 6 CORE HOLDINGS</div>
+            <div class="tl-eyebrow">TIME-SERIES · SEC XBRL &amp; EARNINGS CALLS${v2State.earningsUpdatedAt ? ` · SYNC ${esc(v2State.earningsUpdatedAt)}` : ""}</div>
             <h3 class="tl-ts-title">어닝콜 매출 · 마진 · CapEx 시계열</h3>
           </div>
-          <div class="seg-group" role="tablist" aria-label="종목 시계열 선택">
+          ${forcedTicker ? "" : `<div class="seg-group" role="tablist" aria-label="종목 시계열 선택">
             ${Object.keys(EARNINGS_SERIES)
               .map(
                 (tkr) =>
-                  `<button class="seg-btn ${v2State.chartTicker === tkr ? "active" : ""}" type="button" data-chart-ticker="${tkr}" data-pulse-color="violet">${
+                  `<button class="seg-btn ${activeTkr === tkr ? "active" : ""}" type="button" data-chart-ticker="${tkr}" data-pulse-color="violet">${
                     tkr === "COMPARE" ? "6종목 AI 비교" : tkr
                   }</button>`
               )
               .join("")}
-          </div>
+          </div>`}
         </div>
 
         <div class="tl-ts-subbar">
@@ -944,8 +948,36 @@
     `;
   }
 
+  async function loadExternalEarningsSeries() {
+    for (const candidate of ["./data/earnings-series.json", "./earnings-series.json", "../../.jmos-sync/earnings-series.json"]) {
+      try {
+        const res = await fetch(candidate, { cache: "no-store" });
+        if (res.ok) {
+          const parsed = await res.json();
+          if (parsed && parsed.series && typeof parsed.series === "object" && Object.keys(parsed.series).length) {
+            EARNINGS_SERIES = parsed.series;
+            v2State.earningsUpdatedAt = parsed.updated_at || "";
+            return true;
+          }
+        }
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  function hasEarningsSeries(ticker) {
+    return Boolean(ticker && EARNINGS_SERIES[String(ticker).toUpperCase()]);
+  }
+
+  function getEarningsTickers() {
+    return Object.keys(EARNINGS_SERIES);
+  }
+
   window.SIGMA_V2 = {
     state: v2State,
+    loadExternalEarningsSeries,
+    hasEarningsSeries,
+    getEarningsTickers,
     renderEarningsChartPanel,
     renderGraphPanel,
     mountGraphCanvas,

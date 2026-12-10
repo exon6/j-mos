@@ -47,12 +47,14 @@
   // =========================================================================
   function renderInvestSubtabBar(activeSub) {
     const v = V();
-    const locked = !v || v.getState().mode === 'locked';
+    const st = v ? v.getState() : { mode: 'locked' };
+    const locked = st.mode === 'locked';
+    const isPub = st.mode === 'public_readonly';
     const tabs = [
       ['overview', '📊 종합 대시보드'],
       ['macro', '🌐 매크로 · 지수(12만)'],
       ['alpha', '🔬 종목 정밀진단'],
-      ['vault_desk', `📚 볼트 심층 · 어닝콜${locked ? ' 🔒' : ''}`],
+      ['vault_desk', `📚 볼트 심층 · 어닝콜${locked ? ' 🔒' : (isPub ? ' 📖' : '')}`],
     ];
     return `
       <div class="jmos-invest-subbar" role="tablist" aria-label="투자 대시보드 서브메뉴">
@@ -618,12 +620,11 @@
       list = list.filter((n) => JSON.stringify(n.props || {}).toLowerCase().includes(tg) || (n.body || '').toLowerCase().includes('#' + tg));
     }
     if (V19.thoughtQuery.trim()) {
-      const q = V19.thoughtQuery.trim().toLowerCase();
-      list = list.filter((n) =>
-        n.name.toLowerCase().includes(q) ||
-        String(n.props.summary || '').toLowerCase().includes(q) ||
-        (n.body || '').toLowerCase().includes(q)
-      );
+      const terms = v.expandSearchTerms ? v.expandSearchTerms(V19.thoughtQuery) : [V19.thoughtQuery.trim().toLowerCase()];
+      list = list.filter((n) => {
+        const hay = `${n.name} ${n.props.summary || ''} ${JSON.stringify(n.props || {})} ${n.body || ''}`.toLowerCase();
+        return terms.some((t) => hay.includes(t));
+      });
     }
 
     list = [...list];
@@ -721,7 +722,7 @@
                         ${n.backlinks && n.backlinks.length ? `<span class="ob-badge">🔗 ${n.backlinks.length}</span>` : ''}
                       </div>
                       <div style="display:flex;gap:5px;">
-                        ${isTemp ? `<button type="button" class="ob-btn ob-btn--xs ob-btn--primary" data-fm-action="promote_perm" data-fm-path="${esc(n.path)}" onclick="event.stopPropagation();">✦ 영구승격</button>` : ''}
+                        ${isTemp && !st.isPublicReadonly ? `<button type="button" class="ob-btn ob-btn--xs ob-btn--primary" data-fm-action="promote_perm" data-fm-path="${esc(n.path)}" onclick="event.stopPropagation();">✦ 영구승격</button>` : ''}
                         <span class="ob-mono" style="font-size:11.5px;font-weight:700;color:var(--brand-bright);">열기 →</span>
                       </div>
                     </div>
@@ -776,7 +777,11 @@
     if (V19.treeScope === 'wiki') treePool = allNotes.filter((n) => n.top_folder === '9. Wiki' || n.top_folder === '10. Equity Desk');
     else if (V19.treeScope === 'recent') treePool = [...allNotes].sort((a, b) => String(b.mtime || '').localeCompare(String(a.mtime || ''))).slice(0, 20);
     if (tq) {
-      treePool = treePool.filter((n) => n.name.toLowerCase().includes(tq) || n.path.toLowerCase().includes(tq));
+      const terms = v.expandSearchTerms ? v.expandSearchTerms(tq) : [tq];
+      treePool = treePool.filter((n) => {
+        const hay = `${n.name} ${n.path} ${(n.tickers || []).join(' ')} ${n.props && n.props.ticker ? n.props.ticker : ''}`.toLowerCase();
+        return terms.some((t) => hay.includes(t));
+      });
     }
 
     const folders = {};
@@ -907,13 +912,15 @@
               <h2 style="margin:6px 0 0;font-family:var(--font-sans);font-weight:800;font-size:22px;line-height:28px;color:var(--ink-1);">${esc(note.name)}</h2>
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              ${!isClipping ? `<button type="button" class="ob-btn ob-btn--xs ${isPub ? 'ob-btn--primary' : ''}" onclick="window.JMOS_V18 && window.JMOS_V18.toggleNotePublishFlag('${esc(note.path)}', ${!isPub})" title="선별 공개(publish: true/false) 전환">${isPub ? '🌐 PUBLIC ON' : '🔒 비공개'}</button>` : ''}
+              ${!isClipping && !st.isPublicReadonly ? `<button type="button" class="ob-btn ob-btn--xs ${isPub ? 'ob-btn--primary' : ''}" onclick="window.JMOS_V18 && window.JMOS_V18.toggleNotePublishFlag('${esc(note.path)}', ${!isPub})" title="선별 공개(publish: true/false) 전환">${isPub ? '🌐 PUBLIC ON' : '🔒 비공개'}</button>` : ''}
               <button class="ob-btn ob-btn--xs ${splitActive ? 'ob-btn--ai' : ''}" id="btn-toggle-split">${splitActive ? 'CLOSE SPLIT [✕]' : '◨ SPLIT PANE'}</button>
               ${v.renderAuthorBadge ? v.renderAuthorBadge(note) : ''}
-              ${isClipping
-                ? `<span class="ob-badge ob-badge--warning">RAW CLIPPING · READ ONLY</span>`
-                : `<button class="ob-btn ob-btn--xs ${st.editingNote ? 'ob-btn--primary' : ''}" id="btn-toggle-edit">${st.editingNote ? 'VIEW MODE' : (st.safeWriteMode ? 'FULL EDIT 🔒' : 'EDIT NOTE')}</button>`}
-              <a href="https://github.com/${esc(st.repo)}/blob/main/${v.encodeRepoPath(note.path)}" target="_blank" rel="noopener" class="ob-btn ob-btn--xs">GITHUB ↗</a>
+              ${st.isPublicReadonly
+                ? `<button type="button" class="ob-btn ob-btn--xs" onclick="window.__JMOS_VAULT__.openAuthModal()" title="편집·저장을 위해 비공개 볼트 PAT 연결">📖 읽기 전용 · AUTH 🔒</button>`
+                : (isClipping
+                  ? `<span class="ob-badge ob-badge--warning">RAW CLIPPING · READ ONLY</span>`
+                  : `<button class="ob-btn ob-btn--xs ${st.editingNote ? 'ob-btn--primary' : ''}" id="btn-toggle-edit">${st.editingNote ? 'VIEW MODE' : (st.safeWriteMode ? 'FULL EDIT 🔒' : 'EDIT NOTE')}</button>`)}
+              ${st.isPublicReadonly ? '' : `<a href="https://github.com/${esc(st.repo)}/blob/main/${v.encodeRepoPath(note.path)}" target="_blank" rel="noopener" class="ob-btn ob-btn--xs">GITHUB ↗</a>`}
             </div>
           </div>
           ${readerBodyHtml}
