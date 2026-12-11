@@ -34,6 +34,7 @@
     macroPulse: null,
     conflicts: [],
     remoteShas: {},
+    defaultBranches: {},
     activeTab: "triage",
     investSubtab: "overview", // overview | macro | alpha | vault_desk
     thoughtFilter: "all",
@@ -196,11 +197,76 @@
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      throw new Error(`ERROR — GitHub API (${res.status}): ${errText.slice(0, 180)}`);
+      const err = new Error(`ERROR — GitHub API (${res.status}): ${errText.slice(0, 180)}`);
+      err.status = res.status;
+      err.body = errText;
+      throw err;
+    }
+    if (Array.isArray(options.expectedStatuses) && !options.expectedStatuses.includes(res.status)) {
+      const errText = await res.text().catch(() => "");
+      const err = new Error(`ERROR — GitHub API unexpected status (${res.status}): ${errText.slice(0, 180)}`);
+      err.status = res.status;
+      err.body = errText;
+      throw err;
     }
     if (options.raw) return res.text();
     if (res.status === 204) return null;
     return res.json();
+  }
+
+  async function ghCheckRepoAccess(targetRepo = state.repo) {
+    try {
+      const repoInfo = await ghFetch(`/repos/${targetRepo}`);
+      const defaultBranch = (repoInfo && repoInfo.default_branch) || "main";
+      state.defaultBranches[targetRepo] = defaultBranch;
+      return { ok: true, defaultBranch, repoInfo };
+    } catch (err) {
+      return { ok: false, status: err && err.status ? err.status : 0, error: err };
+    }
+  }
+
+  async function ghGetDefaultBranch(targetRepo = state.repo) {
+    if (state.defaultBranches[targetRepo]) {
+      return state.defaultBranches[targetRepo];
+    }
+    try {
+      const repoInfo = await ghFetch(`/repos/${targetRepo}`);
+      const branch = (repoInfo && repoInfo.default_branch) || "main";
+      state.defaultBranches[targetRepo] = branch;
+      return branch;
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 403)) {
+        throw err;
+      }
+      return "main";
+    }
+  }
+
+  async function describeGhError(err, context = {}) {
+    const repo = context.repo || state.repo;
+    const filePath = context.filePath || "";
+    const msg = String(err && err.message ? err.message : err || "Unknown auth error");
+    const status = err && err.status ? err.status : 0;
+
+    if (status === 401 || msg.includes("(401)")) {
+      return `${msg} [토큰이 만료되었거나 오타가 있습니다]`;
+    }
+    if (status === 403 || msg.includes("(403)")) {
+      return `${msg} [Fine-grained PAT에 Contents: Read and write 권한이 필요합니다]`;
+    }
+    if (status === 404 || msg.includes("(404)")) {
+      const repoCheck = await ghCheckRepoAccess(repo);
+      if (!repoCheck.ok) {
+        return `${msg} [저장소('${repo}')를 찾을 수 없거나 PAT에 해당 저장소 접근 권한이 없습니다]`;
+      }
+      const branch = context.branch || repoCheck.defaultBranch || "main";
+      if (repo === SHELL_REPO && filePath === ".sigma-sync/vault-index.json") {
+        return `${msg} ['${SHELL_REPO}'는 웹 쉘 저장소이므로 볼트 인덱스(${filePath})가 없습니다. AUTH 🔒에서 볼트 저장소를 '${REPO_DEFAULT}'로 변경하거나 [기본값 복원]을 눌러 주세요]`;
+      }
+      const pathPart = filePath ? ` 경로 '${filePath}'` : " 대상 파일";
+      return `${msg} [저장소('${repo}') 연결은 정상이지만 브랜치 '${branch}'에${pathPart}가 존재하지 않습니다]`;
+    }
+    return msg;
   }
 
   function b64ToUtf8(b64) {
@@ -212,12 +278,13 @@
   }
 
   async function ghGetBlobByPath(relPath) {
+    const branch = await ghGetDefaultBranch(state.repo);
     const parts = relPath.split("/");
     const fileName = parts.pop();
     const dirPath = parts.join("/");
     const listUrl = dirPath
-      ? `/repos/${state.repo}/contents/${encodeRepoPath(dirPath)}?ref=main`
-      : `/repos/${state.repo}/contents?ref=main`;
+      ? `/repos/${state.repo}/contents/${encodeRepoPath(dirPath)}?ref=${encodeURIComponent(branch)}`
+      : `/repos/${state.repo}/contents?ref=${encodeURIComponent(branch)}`;
     const entries = await ghFetch(listUrl);
     if (!Array.isArray(entries)) throw new Error(`ERROR — 경로 목록을 불러올 수 없습니다: ${relPath}`);
     const match = entries.find((item) => item.name === fileName);
@@ -228,8 +295,9 @@
   }
 
   async function ghGetFileRaw(relPath) {
+    const branch = await ghGetDefaultBranch(state.repo);
     try {
-      const meta = await ghFetch(`/repos/${state.repo}/contents/${encodeRepoPath(relPath)}?ref=main`);
+      const meta = await ghFetch(`/repos/${state.repo}/contents/${encodeRepoPath(relPath)}?ref=${encodeURIComponent(branch)}`);
       if (meta && meta.sha) state.remoteShas[relPath] = meta.sha;
       if (meta && typeof meta.content === "string" && meta.encoding === "base64") {
         return b64ToUtf8(meta.content);
@@ -244,16 +312,21 @@
       }
       throw err;
     }
-    return ghFetch(`/repos/${state.repo}/contents/${encodeRepoPath(relPath)}?ref=main`, { raw: true });
+    return ghFetch(`/repos/${state.repo}/contents/${encodeRepoPath(relPath)}?ref=${encodeURIComponent(branch)}`, { raw: true });
   }
 
   async function ghPutFileBase64(relPath, b64Content, commitMsg, targetRepo = state.repo) {
+    const branch = await ghGetDefaultBranch(targetRepo);
     let sha = undefined;
     try {
-      const existing = await ghFetch(`/repos/${targetRepo}/contents/${encodeRepoPath(relPath)}?ref=main`);
+      const existing = await ghFetch(`/repos/${targetRepo}/contents/${encodeRepoPath(relPath)}?ref=${encodeURIComponent(branch)}`);
       if (existing && existing.sha) sha = existing.sha;
-    } catch (_) {
-      // new file
+    } catch (err) {
+      const isNotFound = (err && err.status === 404) || String(err && err.message ? err.message : "").includes("(404)");
+      if (!isNotFound) {
+        throw err;
+      }
+      // 404: 신규 파일이므로 sha 없이 PUT 생성
     }
     const knownSha = state.remoteShas[relPath];
     if (knownSha && sha && knownSha !== sha) {
@@ -265,14 +338,16 @@
         throw new Error("CANCELLED — 원격 변경 감지(SYNC ↗로 최신본 확인 필요)");
       }
     }
+    const putBody = {
+      message: commitMsg,
+      content: b64Content,
+      branch,
+    };
+    if (sha) putBody.sha = sha;
     const res = await ghFetch(`/repos/${targetRepo}/contents/${encodeRepoPath(relPath)}`, {
       method: "PUT",
-      body: {
-        message: commitMsg,
-        content: b64Content,
-        sha,
-        branch: "main",
-      },
+      expectedStatuses: [200, 201],
+      body: putBody,
     });
     if (res && res.content && res.content.sha) {
       state.remoteShas[relPath] = res.content.sha;
@@ -285,9 +360,10 @@
   }
 
   async function ghTriggerWorkflow(workflowFile, inputs = {}) {
+    const branch = await ghGetDefaultBranch(state.repo);
     return ghFetch(`/repos/${state.repo}/actions/workflows/${workflowFile}/dispatches`, {
       method: "POST",
-      body: { ref: "main", inputs },
+      body: { ref: branch, inputs },
     });
   }
 
@@ -530,12 +606,10 @@
         window.dispatchEvent(new CustomEvent("jmos:vault-loaded", { detail: { mode: "github" } }));
         return;
       } catch (err) {
-        const msg = String(err && err.message ? err.message : err || "Unknown auth error");
-        let hint = "";
-        if (msg.includes("(401)")) hint = " [토큰이 만료되었거나 오타가 있습니다]";
-        else if (msg.includes("(403)")) hint = " [Fine-grained PAT에 Contents: Read and write 권한이 필요합니다]";
-        else if (msg.includes("(404)")) hint = ` [PAT에 '${state.repo}' 저장소 접근 권한이 포함되어 있는지 확인하세요]`;
-        state.lastAuthError = `${msg}${hint}`;
+        state.lastAuthError = await describeGhError(err, {
+          repo: state.repo,
+          filePath: ".sigma-sync/vault-index.json",
+        });
         if (badge) badge.textContent = loadedAny ? `PUBLIC · ${state.notes.length} NOTES` : "AUTH ERROR";
         showToast(state.lastAuthError);
       }
@@ -2304,6 +2378,9 @@
   }
 
   function renderAll() {
+    if (window.JMOS && typeof window.JMOS.renderSyncQueueBanner === "function") {
+      window.JMOS.renderSyncQueueBanner();
+    }
     renderStatsStrip();
     const isInvestFamily = ["invest", "macro", "alpha", "investing"].includes(state.activeTab);
     if (isInvestFamily && state.activeTab !== "invest") {
@@ -2614,7 +2691,10 @@
       }
       <div style="margin-bottom:12px;">
         <label class="label" style="display:block;margin-bottom:4px;">VAULT REPOSITORY</label>
-        <input type="text" id="modal-repo-input" class="input" value="${esc(state.repo)}" />
+        <div class="form-row" style="margin-bottom:0;gap:8px;">
+          <input type="text" id="modal-repo-input" class="input" value="${esc(state.repo)}" style="flex:1;" />
+          <button type="button" class="ob-btn ob-btn--xs" id="btn-restore-default-repo" title="볼트 기본 저장소(${esc(REPO_DEFAULT)})로 복원">기본값 복원</button>
+        </div>
       </div>
       <div style="margin-bottom:12px;">
         <label class="label" style="display:block;margin-bottom:4px;">GITHUB PERSONAL ACCESS TOKEN (PAT)</label>
@@ -3156,6 +3236,13 @@
       } else if (id === "btn-back-history") {
         const prev = state.historyStack.pop();
         if (prev) await openNote(prev, false);
+      } else if (id === "btn-restore-default-repo") {
+        const repoInput = document.getElementById("modal-repo-input");
+        if (repoInput) repoInput.value = REPO_DEFAULT;
+        state.repo = REPO_DEFAULT;
+        state.lastAuthError = "";
+        localStorage.setItem(STORAGE_KEYS.repo, REPO_DEFAULT);
+        showToast(`기본 저장소(${REPO_DEFAULT})로 복원했습니다. [SAVE & AUTO-LOGIN ✓]를 눌러 연결하세요.`);
       } else if (id === "btn-save-auth" || id === "btn-save-pat-direct") {
         const isModal = id === "btn-save-auth";
         const repoVal = (isModal ? document.getElementById("modal-repo-input")?.value : state.repo) || REPO_DEFAULT;
@@ -3330,6 +3417,9 @@
     ghGetFileRaw,
     ghPutFile,
     ghPutFileBase64,
+    ghCheckRepoAccess,
+    ghGetDefaultBranch,
+    describeGhError,
     ghTriggerWorkflow,
     bytesToB64,
     upsertNoteInMemory,

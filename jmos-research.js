@@ -437,6 +437,15 @@
   }
 
   // ---------- 2. Vault Direct Commit + Offline Queue Helper ----------
+  function upsertSyncQueueItem(relPath, markdownContent, commitMsg) {
+    const idx = JSTATE.syncQueue.findIndex((x) => x.path === relPath);
+    const item = { path: relPath, content: markdownContent, msg: commitMsg, at: nowKstStr() };
+    if (idx >= 0) JSTATE.syncQueue[idx] = item;
+    else JSTATE.syncQueue.push(item);
+    saveJsonLS(LS_KEYS.syncQueue, JSTATE.syncQueue);
+    renderSyncQueueBanner();
+  }
+
   async function commitNoteToVaultOrQueue(relPath, markdownContent, commitMsg) {
     const v = V();
     if (!v) return { synced: false };
@@ -447,22 +456,33 @@
     if (st.token) {
       try {
         await v.ghPutFile(relPath, markdownContent, commitMsg);
+        if (JSTATE.syncErrors && JSTATE.syncErrors[relPath]) delete JSTATE.syncErrors[relPath];
         toast(`✓ 볼트 커밋 완료: ${relPath}`);
+        renderSyncQueueBanner();
         return { synced: true };
       } catch (err) {
-        JSTATE.syncQueue.push({ path: relPath, content: markdownContent, msg: commitMsg, at: nowKstStr() });
-        saveJsonLS(LS_KEYS.syncQueue, JSTATE.syncQueue);
+        JSTATE.syncErrors = JSTATE.syncErrors || {};
+        JSTATE.syncErrors[relPath] = String(err && err.message ? err.message : err);
+        upsertSyncQueueItem(relPath, markdownContent, commitMsg);
         toast(`로컬 저장됨 (GitHub 재시도 대기): ${err.message}`);
         return { synced: false };
       }
     } else {
-      const idx = JSTATE.syncQueue.findIndex((x) => x.path === relPath);
-      const item = { path: relPath, content: markdownContent, msg: commitMsg, at: nowKstStr() };
-      if (idx >= 0) JSTATE.syncQueue[idx] = item;
-      else JSTATE.syncQueue.push(item);
-      saveJsonLS(LS_KEYS.syncQueue, JSTATE.syncQueue);
+      upsertSyncQueueItem(relPath, markdownContent, commitMsg);
       toast(`✓ 로컬 저장 완료 (AUTH 🔒 연결 시 볼트에 자동 동기화 가능)`);
       return { synced: false };
+    }
+  }
+
+  async function putWithConflictRetry(v, item) {
+    try {
+      return await v.ghPutFile(item.path, item.content, item.msg);
+    } catch (err) {
+      const msg = String(err && err.message ? err.message : err);
+      const isConflict = (err && err.status === 409) || msg.includes('(409)');
+      if (!isConflict) throw err;
+      // 409 충돌 시 최신 sha를 다시 조회하여 1회 재시도
+      return await v.ghPutFile(item.path, item.content, item.msg);
     }
   }
 
@@ -472,25 +492,184 @@
       if (v) v.openAuthModal();
       return;
     }
-    if (!JSTATE.syncQueue.length) {
-      toast('동기화 대기 중인 로컬 클리핑이 없습니다.');
+    if (JSTATE.isSyncing) {
+      toast('이미 순차 동기화를 진행 중입니다.');
       return;
     }
-    const remaining = [];
-    let okCount = 0;
-    for (const item of JSTATE.syncQueue) {
-      try {
-        await v.ghPutFile(item.path, item.content, item.msg);
-        v.upsertNoteInMemory(item.path, item.content, true);
-        okCount += 1;
-      } catch (_) {
-        remaining.push(item);
-      }
+    if (!JSTATE.syncQueue.length) {
+      toast('동기화 대기 중인 로컬 클리핑이 없습니다.');
+      renderSyncQueueBanner();
+      return;
     }
-    JSTATE.syncQueue = remaining;
-    saveJsonLS(LS_KEYS.syncQueue, remaining);
-    toast(`✓ 로컬 클리핑 ${okCount}건을 비공개 Obsidian 볼트에 커밋했습니다!`);
+    JSTATE.isSyncing = true;
+    JSTATE.syncErrors = JSTATE.syncErrors || {};
+    renderSyncQueueBanner();
+
+    const snapshot = [...JSTATE.syncQueue];
+    let okCount = 0;
+    let failCount = 0;
+
+    try {
+      for (const item of snapshot) {
+        try {
+          await putWithConflictRetry(v, item);
+          v.upsertNoteInMemory(item.path, item.content, true);
+          delete JSTATE.syncErrors[item.path];
+          okCount += 1;
+          // 실제 200/201 성공한 항목만 대기열에서 개별 제거
+          const idx = JSTATE.syncQueue.findIndex((x) => x.path === item.path && x.at === item.at);
+          if (idx >= 0) {
+            JSTATE.syncQueue.splice(idx, 1);
+            saveJsonLS(LS_KEYS.syncQueue, JSTATE.syncQueue);
+          }
+        } catch (err) {
+          failCount += 1;
+          JSTATE.syncErrors[item.path] = String(err && err.message ? err.message : err);
+        }
+      }
+    } finally {
+      JSTATE.isSyncing = false;
+    }
+
+    renderSyncQueueBanner();
+    if (failCount === 0) {
+      toast(`✓ 로컬 클리핑 ${okCount}건을 비공개 Obsidian 볼트에 순차 커밋했습니다!`);
+    } else {
+      toast(`⚠ ${okCount}건 커밋 완료, ${failCount}건 실패 (실패 항목은 로컬 대기열에 안전하게 보존됨)`);
+    }
     v.renderAll();
+  }
+
+  function buildSyncQueueMarkdown(items) {
+    return items
+      .map((item, idx) => {
+        return [
+          `# [${idx + 1}] ${item.path}`,
+          `- 시각: ${item.at || ''}`,
+          `- 커밋 메시지: ${item.msg || ''}`,
+          '',
+          item.content || '',
+        ].join('\n');
+      })
+      .join('\n\n---\n\n');
+  }
+
+  async function copySyncQueueAll() {
+    if (!JSTATE.syncQueue.length) {
+      toast('복사할 대기 메모가 없습니다.');
+      return;
+    }
+    const text = buildSyncQueueMarkdown(JSTATE.syncQueue);
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      toast(`✓ 대기 메모 ${JSTATE.syncQueue.length}건 전체를 클립보드에 복사했습니다.`);
+    } catch (err) {
+      toast(`ERROR — 클립보드 복사 실패: ${err.message}`);
+    }
+  }
+
+  function triggerBlobDownload(filename, contentStr, mimeType) {
+    const blob = new Blob([contentStr], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function downloadSyncQueueMd() {
+    if (!JSTATE.syncQueue.length) {
+      toast('백업할 대기 메모가 없습니다.');
+      return;
+    }
+    const md = buildSyncQueueMarkdown(JSTATE.syncQueue);
+    const fname = `jmos-pending-notes-${todayStr()}.md`;
+    triggerBlobDownload(fname, md, 'text/markdown;charset=utf-8');
+    toast(`✓ ${fname} 백업 다운로드 완료`);
+  }
+
+  function downloadSyncQueueJson() {
+    if (!JSTATE.syncQueue.length) {
+      toast('백업할 대기 메모가 없습니다.');
+      return;
+    }
+    const json = JSON.stringify(JSTATE.syncQueue, null, 2);
+    const fname = `jmos-pending-notes-${todayStr()}.json`;
+    triggerBlobDownload(fname, json, 'application/json;charset=utf-8');
+    toast(`✓ ${fname} 백업 다운로드 완료`);
+  }
+
+  function toggleSyncQueueDetails() {
+    JSTATE.syncBannerExpanded = !JSTATE.syncBannerExpanded;
+    renderSyncQueueBanner();
+  }
+
+  function renderSyncQueueBanner() {
+    const host = document.getElementById('jmos-sync-queue-banner');
+    if (!host) return;
+    const queue = Array.isArray(JSTATE.syncQueue) ? JSTATE.syncQueue : [];
+    if (!queue.length) {
+      host.innerHTML = '';
+      host.style.display = 'none';
+      return;
+    }
+    host.style.display = 'block';
+    const expanded = Boolean(JSTATE.syncBannerExpanded);
+    const syncing = Boolean(JSTATE.isSyncing);
+    const errors = JSTATE.syncErrors || {};
+
+    const itemsHtml = expanded
+      ? `<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+          ${queue
+            .map((item, idx) => {
+              const errMsg = errors[item.path];
+              return `
+                <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--glass-surface, rgba(255,255,255,0.65));">
+                  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;margin-bottom:6px;">
+                    <strong>${idx + 1}. ${esc(item.path)}</strong>
+                    <span class="ob-mono" style="color:var(--muted);">${esc(item.at || '')}</span>
+                  </div>
+                  ${errMsg ? `<div style="font-size:11.5px;color:var(--sig-falsified, #dc2626);margin-bottom:6px;">최근 오류: ${esc(errMsg)}</div>` : ''}
+                  <pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:12px;max-height:220px;overflow:auto;padding:8px;border-radius:8px;background:rgba(15,23,42,0.04);">${esc(item.content || '')}</pre>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>`
+      : '';
+
+    host.innerHTML = `
+      <div class="ob-block" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--sig-warning-border, #d97706);background:var(--sig-warning-bg, rgba(245,158,11,0.1));">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="font-size:13px;">
+            <strong>📤 동기화 대기 중 (${queue.length}건)</strong>
+            <span style="color:var(--muted);margin-left:6px;">GitHub 커밋 성공 확인 전까지 로컬에 안전하게 보관됩니다.</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="ob-btn ob-btn--primary ob-btn--xs" onclick="window.JMOS.flushSyncQueue()" ${syncing ? 'disabled' : ''}>${syncing ? '순차 동기화 중...' : '지금 재동기화'}</button>
+            <button type="button" class="ob-btn ob-btn--xs" onclick="window.JMOS.toggleSyncQueueDetails()">${expanded ? '원문 접기' : '원문 보기'}</button>
+            <button type="button" class="ob-btn ob-btn--xs" onclick="window.JMOS.copySyncQueueAll()">전체 복사</button>
+            <button type="button" class="ob-btn ob-btn--xs" onclick="window.JMOS.downloadSyncQueueMd()">.md 백업</button>
+            <button type="button" class="ob-btn ob-btn--xs" onclick="window.JMOS.downloadSyncQueueJson()">.json 백업</button>
+          </div>
+        </div>
+        ${itemsHtml}
+      </div>
+    `;
   }
 
   function renderVaultRibbon() {
@@ -1726,6 +1905,11 @@
     renderAlphaView,
     openCaptureModal,
     flushSyncQueue,
+    renderSyncQueueBanner,
+    toggleSyncQueueDetails,
+    copySyncQueueAll,
+    downloadSyncQueueMd,
+    downloadSyncQueueJson,
     setCaptureMode: (m) => { JSTATE.captureMode = m; renderCaptureModalBody(); },
     setMacroNewsFilter: (f) => { JSTATE.macroNewsFilter = f; const v = V(); if (v) v.renderAll(); },
     saveMacroVerdict: () => {
@@ -1966,6 +2150,7 @@
   window.addEventListener('jmos:vault-loaded', () => {
     mergeVaultStocksIntoFollows();
     ensureCoreData();
+    renderSyncQueueBanner();
   });
 
   // Sync TradingView chart theme automatically when Dark/Light theme changes
@@ -1983,8 +2168,12 @@
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => ensureCoreData());
+    document.addEventListener('DOMContentLoaded', () => {
+      ensureCoreData();
+      renderSyncQueueBanner();
+    });
   } else {
     ensureCoreData();
+    renderSyncQueueBanner();
   }
 })();
