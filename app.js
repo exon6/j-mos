@@ -2,8 +2,9 @@
 (function () {
   "use strict";
 
-  const REPO_DEFAULT = "exon6/obsidian-vault";
+  const REPO_DEFAULT = "exon6/j-mos-vault";
   const SHELL_REPO = "exon6/j-mos";
+  const LEGACY_VAULT_REPO = "exon6/obsidian-vault";
   const STORAGE_KEYS = {
     theme: "sigma_web_theme_v2",
     market: "sigma_web_market",
@@ -14,8 +15,13 @@
     safeWrite: "sigma_web_safe_write",
   };
 
+  const storedRepo = localStorage.getItem(STORAGE_KEYS.repo);
+  if (storedRepo === LEGACY_VAULT_REPO) {
+    localStorage.setItem(STORAGE_KEYS.repo, REPO_DEFAULT);
+  }
+
   const state = {
-    repo: localStorage.getItem(STORAGE_KEYS.repo) || REPO_DEFAULT,
+    repo: (storedRepo === LEGACY_VAULT_REPO ? REPO_DEFAULT : storedRepo) || REPO_DEFAULT,
     token: sessionStorage.getItem(STORAGE_KEYS.tokenPlain) || localStorage.getItem(STORAGE_KEYS.tokenPlain) || "",
     patExpiry: localStorage.getItem(STORAGE_KEYS.patExpiry) || "",
     safeWriteMode: localStorage.getItem(STORAGE_KEYS.safeWrite) !== "false",
@@ -630,7 +636,7 @@
       } catch (_) {}
     }
 
-    // 2. If GitHub token is configured, upgrade to full private index directly from exon6/obsidian-vault
+    // 2. If GitHub token is configured, upgrade to full private index directly from exon6/j-mos-vault
     if (state.token) {
       try {
         const rawJson = await ghGetFileRaw(".sigma-sync/vault-index.json");
