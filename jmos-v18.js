@@ -258,7 +258,7 @@
     // 2. Detect source
     let source = '직접 메모';
     if (/seekingalpha\.com|seeking\s*alpha/i.test(combined)) source = 'Seeking Alpha';
-    else if (/saveticker|세이브티커|save\s*pick|세이브/i.test(combined)) source = 'SaveTicker';
+    else if (/saveticker|세이브티커|save\s*pick/i.test(combined)) source = 'SaveTicker';
     else if (/bloomberg\.com|블룸버그/i.test(combined)) source = 'Bloomberg';
     else if (/wsj\.com|ft\.com|reuters\.com|cnbc\.com/i.test(combined)) source = 'WSJ / FT / CNBC';
     else if (/마틴센|다모다란|damodaran|marthinsen/i.test(combined)) source = '공부·도서';
@@ -320,11 +320,12 @@
     let folder = '0. Inbox/';
     let reason = '개인 생각·메모 → 수집함 저장 (AI 워크플로우 자동 분류 대상)';
 
+    const hasMacroContext = Boolean(url) || /saveticker|세이브티커|bloomberg|wsj|ft\.com|cnbc|뉴스|시황|속보|발표|지표|리포트/i.test(combined);
     if (isTask && !url && macroHits === 0) {
       category = 'task';
       folder = '5. Tasks/';
       reason = '할 일·일정 키워드 감지';
-    } else if ((macroHits >= 2 || (macroHits >= 1 && (!ticker || isIndexTicker)) || (/saveticker|bloomberg|세이브/i.test(combined) && (!ticker || isIndexTicker)))) {
+    } else if (macroHits >= 3 || (macroHits >= 2 && hasMacroContext && (!ticker || isIndexTicker)) || (/saveticker|bloomberg|세이브티커/i.test(combined) && (!ticker || isIndexTicker))) {
       category = 'macro';
       folder = '10. Equity Desk/01_Macro_Desk/Clippings/';
       reason = '매크로 키워드·시황 감지 → 매크로 점수 즉시 반영';
@@ -480,12 +481,12 @@
     `).join('');
   }
 
-  function getMergedAnalysis() {
-    const txt = document.getElementById('jmos-smart-text')?.value || '';
-    const auto = analyzeCaptureContent(txt, V18.smartFiles);
-    const ovCat = document.getElementById('jmos-ov-cat')?.value || (V18.smartOverride && V18.smartOverride.category) || '';
-    const ovTk = (document.getElementById('jmos-ov-ticker')?.value || '').trim().toUpperCase();
-    const ovSt = document.getElementById('jmos-ov-stance')?.value || '';
+  function resolveCaptureClassification(rawText, files = [], override = {}) {
+    const txt = String(rawText || '');
+    const auto = analyzeCaptureContent(txt, files);
+    const ovCat = (override && override.category) || '';
+    const ovTk = String((override && override.ticker) || '').trim().toUpperCase();
+    const ovSt = (override && override.stance) || '';
     if (ovCat) {
       auto.category = ovCat;
       if (ovCat === 'macro') auto.folder = '10. Equity Desk/01_Macro_Desk/Clippings/';
@@ -496,6 +497,16 @@
     if (ovTk) auto.ticker = ovTk;
     if (ovSt) auto.stance = ovSt;
     return { txt, info: auto };
+  }
+
+  function getMergedAnalysis() {
+    const txt = document.getElementById('jmos-smart-text')?.value || '';
+    const override = {
+      category: document.getElementById('jmos-ov-cat')?.value || (V18.smartOverride && V18.smartOverride.category) || '',
+      ticker: document.getElementById('jmos-ov-ticker')?.value || '',
+      stance: document.getElementById('jmos-ov-stance')?.value || '',
+    };
+    return resolveCaptureClassification(txt, V18.smartFiles, override);
   }
 
   function refreshSmartPreview() {
@@ -522,21 +533,16 @@
     `;
   }
 
-  async function submitSmartCapture() {
+  async function executeSmartCapture({ rawText = '', files = [], override = {}, dispatchWorkflow = false } = {}) {
     const intr = I();
     const v = V();
-    if (!intr || !v) return;
-    const { txt, info } = getMergedAnalysis();
+    if (!intr || !v) return { ok: false };
+    const { txt, info } = resolveCaptureClassification(rawText, files, override);
     const cleanTxt = txt.trim();
-    const files = [...V18.smartFiles];
     if (!cleanTxt && !files.length) {
-      toast('내용을 입력하거나 파일을 첨부해 주세요.');
-      return;
+      return { ok: false, empty: true };
     }
-    const wantDispatch = Boolean(document.getElementById('jmos-smart-dispatch-ai')?.checked);
-    document.getElementById('jmos-capture-modal')?.classList.remove('open');
 
-    // 1. Handle attached files first (upload to Clippings/ and read .md/.txt content!)
     const uploadedLinks = [];
     let combinedFileText = '';
     for (const file of files) {
@@ -548,7 +554,7 @@
         if (!isImg) {
           const decoded = new TextDecoder().decode(rawBytes);
           combinedFileText += `\n\n${decoded.slice(0, 1200)}`;
-          if (v.getState().mode !== 'locked') v.upsertNoteInMemory(relPath, decoded, true);
+          if (v.getState().mode !== 'locked') v.upsertNoteInMemory(relPath, decoded, false);
         }
         if (v.getState().token && v.ghPutFileBase64 && v.bytesToB64) {
           await v.ghPutFileBase64(relPath, v.bytesToB64(rawBytes), `feat(clippings): upload ${file.name} via J·MOS Smart Inbox`);
@@ -559,15 +565,13 @@
       }
     }
 
-    // Re-analyze if only .md files were dropped with empty textarea!
     let finalInfo = info;
     if (!cleanTxt && combinedFileText.trim()) {
-      finalInfo = analyzeCaptureContent(combinedFileText, files);
+      finalInfo = resolveCaptureClassification(combinedFileText, files, override).info;
     }
 
     const bodyWithFiles = [cleanTxt, uploadedLinks.length ? `\n\n### 첨부 파일\n${uploadedLinks.map((l) => `- ${l}`).join('\n')}` : ''].filter(Boolean).join('');
 
-    // 2. Route automatically based on AI classification!
     if (finalInfo.category === 'macro') {
       await intr.saveMacroClipRecord({
         title: finalInfo.title || '매크로 클리핑',
@@ -595,6 +599,7 @@
       const md = v.serializeFrontmatterJS({
         entity: kind === 'task' ? '할일' : '자료',
         kind: kind === 'task' ? '할일' : (kind === 'reference' ? '참고' : '생각'),
+        do_date: kind === 'task' ? intr.todayStr() : undefined,
         ai_auto_category: finalInfo.category,
         needs_ai_triage: true,
         ticker: finalInfo.ticker || '',
@@ -606,13 +611,32 @@
       await intr.commitNoteToVaultOrQueue(relPath, md, `feat(inbox): smart capture ${finalInfo.title} via J·MOS`);
     }
 
-    // 3. Optionally trigger vault AI classification workflow immediately!
-    if (wantDispatch && v.getState().token && v.ghTriggerWorkflow) {
+    if (dispatchWorkflow && v.getState().token && v.ghTriggerWorkflow) {
       try {
         await v.ghTriggerWorkflow('sigma-inbox-sync.yml', { apply: true });
         toast('⚡ 볼트 AI 자동 분류 워크플로우(sigma-inbox-sync) 실행 요청됨!');
       } catch (_) {}
     }
+    return { ok: true, info: finalInfo };
+  }
+
+  async function submitSmartCapture() {
+    const v = V();
+    if (!v) return;
+    const rawText = document.getElementById('jmos-smart-text')?.value || '';
+    const files = [...V18.smartFiles];
+    const override = {
+      category: document.getElementById('jmos-ov-cat')?.value || (V18.smartOverride && V18.smartOverride.category) || '',
+      ticker: document.getElementById('jmos-ov-ticker')?.value || '',
+      stance: document.getElementById('jmos-ov-stance')?.value || '',
+    };
+    const wantDispatch = Boolean(document.getElementById('jmos-smart-dispatch-ai')?.checked);
+    const res = await executeSmartCapture({ rawText, files, override, dispatchWorkflow: wantDispatch });
+    if (res.empty) {
+      toast('내용을 입력하거나 파일을 첨부해 주세요.');
+      return;
+    }
+    document.getElementById('jmos-capture-modal')?.classList.remove('open');
 
     V18.smartFiles = [];
     v.renderAll();
@@ -1524,6 +1548,8 @@
     // #2 Smart 1-Box AI Capture
     openSmartCaptureModal,
     submitSmartCapture,
+    executeSmartCapture,
+    resolveCaptureClassification,
     removeSmartFile,
     updateSmartOverride: refreshSmartPreview,
     analyzeCaptureContent,

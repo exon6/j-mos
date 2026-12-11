@@ -446,17 +446,27 @@
     renderSyncQueueBanner();
   }
 
+  function reloadSyncQueueFromStorage() {
+    JSTATE.syncQueue = loadJsonLS(LS_KEYS.syncQueue, []);
+    renderSyncQueueBanner();
+  }
+
   async function commitNoteToVaultOrQueue(relPath, markdownContent, commitMsg) {
     const v = V();
     if (!v) return { synced: false };
     const st = v.getState();
     if (st.mode !== 'locked') {
-      v.upsertNoteInMemory(relPath, markdownContent, true);
+      v.upsertNoteInMemory(relPath, markdownContent, false);
     }
     if (st.token) {
       try {
         await v.ghPutFile(relPath, markdownContent, commitMsg);
         if (JSTATE.syncErrors && JSTATE.syncErrors[relPath]) delete JSTATE.syncErrors[relPath];
+        const idx = JSTATE.syncQueue.findIndex((x) => x.path === relPath);
+        if (idx >= 0) {
+          JSTATE.syncQueue.splice(idx, 1);
+          saveJsonLS(LS_KEYS.syncQueue, JSTATE.syncQueue);
+        }
         toast(`✓ 볼트 커밋 완료: ${relPath}`);
         renderSyncQueueBanner();
         return { synced: true };
@@ -513,7 +523,7 @@
       for (const item of snapshot) {
         try {
           await putWithConflictRetry(v, item);
-          v.upsertNoteInMemory(item.path, item.content, true);
+          v.upsertNoteInMemory(item.path, item.content, false);
           delete JSTATE.syncErrors[item.path];
           okCount += 1;
           // 실제 200/201 성공한 항목만 대기열에서 개별 제거
@@ -630,17 +640,24 @@
     }
   }
 
-  function clearSyncQueueWithConfirm() {
+  async function clearSyncQueueWithConfirm() {
     if (!JSTATE.syncQueue.length) return;
-    if (typeof window.confirm === 'function') {
-      const ok = window.confirm('로컬 동기화 대기열을 비울까요? 이미 볼트에 커밋되었거나 백업을 완료한 경우에만 실행하세요.');
-      if (!ok) return;
-    }
+    const v = V();
+    const msg = '로컬 동기화 대기열을 비울까요? 이미 볼트에 커밋되었거나 백업을 완료한 경우에만 실행하세요.';
+    const ok = (v && typeof v.openConfirmDialog === 'function')
+      ? await v.openConfirmDialog({
+          title: '로컬 대기열 비우기',
+          message: msg,
+          confirmText: '비우기',
+          cancelText: '취소',
+          danger: true,
+        })
+      : (typeof window.confirm === 'function' ? window.confirm(msg) : true);
+    if (!ok) return;
     JSTATE.syncQueue = [];
     JSTATE.syncErrors = {};
     saveJsonLS(LS_KEYS.syncQueue, []);
     renderSyncQueueBanner();
-    const v = V();
     if (v) v.renderAll();
     toast('✓ 로컬 대기열을 비웠습니다.');
   }
@@ -1933,6 +1950,7 @@
     renderAlphaView,
     openCaptureModal,
     flushSyncQueue,
+    reloadSyncQueueFromStorage,
     renderSyncQueueBanner,
     toggleSyncQueueDetails,
     copySyncQueueAll,

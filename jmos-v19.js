@@ -847,33 +847,29 @@
     addHomeFiles([]);
   }
 
+  function getHomeOverrideValues() {
+    return {
+      category: document.getElementById('jmos-home-ov-cat')?.value ?? (V19.homeOverride && V19.homeOverride.category) ?? '',
+      ticker: document.getElementById('jmos-home-ov-ticker')?.value ?? (V19.homeOverride && V19.homeOverride.ticker) ?? '',
+      stance: document.getElementById('jmos-home-ov-stance')?.value ?? (V19.homeOverride && V19.homeOverride.stance) ?? '',
+    };
+  }
+
   function getMergedHomeAnalysis() {
     const v18 = V18();
     const txt = document.getElementById('jmos-home-smart-text')?.value || '';
-    const info = (v18 && v18.analyzeCaptureContent)
-      ? v18.analyzeCaptureContent(txt, V19.homeFiles)
-      : { category: 'thought', folder: '0. Inbox/', title: txt.slice(0, 40), source: 'J·MOS 홈', stance: 'neutral', ticker: '' };
-    const ovCat = document.getElementById('jmos-home-ov-cat')?.value ?? (V19.homeOverride && V19.homeOverride.category) ?? '';
-    const ovTk = ((document.getElementById('jmos-home-ov-ticker')?.value ?? (V19.homeOverride && V19.homeOverride.ticker) ?? '')).trim().toUpperCase();
-    const ovSt = document.getElementById('jmos-home-ov-stance')?.value ?? (V19.homeOverride && V19.homeOverride.stance) ?? '';
-    if (ovCat) {
-      info.category = ovCat;
-      if (ovCat === 'macro') info.folder = '10. Equity Desk/01_Macro_Desk/Clippings/';
-      else if (ovCat === 'sa') info.folder = '6. Resources/Stocks/Clippings/';
-      else if (ovCat === 'task') info.folder = '5. Tasks/';
-      else info.folder = '0. Inbox/';
+    const override = getHomeOverrideValues();
+    if (v18 && v18.resolveCaptureClassification) {
+      return v18.resolveCaptureClassification(txt, V19.homeFiles, override);
     }
-    if (ovTk) info.ticker = ovTk;
-    if (ovSt) info.stance = ovSt;
-    return { txt, info };
+    return {
+      txt,
+      info: { category: override.category || 'thought', folder: '0. Inbox/', title: txt.slice(0, 40), source: 'J·MOS 홈', stance: override.stance || 'neutral', ticker: override.ticker || '' },
+    };
   }
 
   function updateHomeOverride() {
-    V19.homeOverride = {
-      category: document.getElementById('jmos-home-ov-cat')?.value || '',
-      ticker: (document.getElementById('jmos-home-ov-ticker')?.value || '').trim().toUpperCase(),
-      stance: document.getElementById('jmos-home-ov-stance')?.value || '',
-    };
+    V19.homeOverride = getHomeOverrideValues();
     refreshHomeSmartPreview();
   }
 
@@ -904,48 +900,16 @@
   }
 
   async function submitHomeSmartInbox() {
-    const intr = I();
     const v = V();
     const v18 = V18();
-    if (!intr || !v || !v18) return;
-    const { txt: rawTxt, info } = getMergedHomeAnalysis();
-    const txt = rawTxt.trim();
+    if (!v || !v18 || !v18.executeSmartCapture) return;
+    const rawText = document.getElementById('jmos-home-smart-text')?.value || '';
     const files = [...V19.homeFiles];
-    if (!txt && !files.length) { toast('메모를 입력하거나 파일을 첨부해 주세요.'); return; }
-
-    const links = [];
-    for (const file of files) {
-      const buf = await file.arrayBuffer();
-      const rawBytes = new Uint8Array(buf);
-      const isImg = /^image\//i.test(file.type) || /\.(png|jpe?g|webp|gif)$/i.test(file.name);
-      const relPath = isImg ? `Clippings/Assets/${intr.todayStr()}_${file.name}` : `Clippings/${file.name}`;
-      if (!isImg && v.getState().mode !== 'locked') v.upsertNoteInMemory(relPath, new TextDecoder().decode(rawBytes), true);
-      if (v.getState().token && v.ghPutFileBase64 && v.bytesToB64) {
-        await v.ghPutFileBase64(relPath, v.bytesToB64(rawBytes), `feat(clippings): upload ${file.name} via J·MOS Home`);
-      }
-      links.push(isImg ? `![[${file.name}]]` : `[[${file.name.replace(/\.md$/i, '')}]]`);
-    }
-    const body = [txt, links.length ? `\n\n### 첨부 파일\n${links.map((l) => `- ${l}`).join('\n')}` : ''].filter(Boolean).join('');
-
-    if (info.category === 'macro') {
-      await intr.saveMacroClipRecord({ title: info.title || '매크로 메모', source: info.source, stance: info.stance, summary: body, url: info.url });
-    } else if (info.category === 'sa') {
-      await intr.saveSaClipRecord({ ticker: info.ticker || 'NVDA', title: info.title || '종목 클리핑', source: info.source, stance: info.stance === 'bullish' ? 'Bullish' : (info.stance === 'bearish' ? 'Bearish' : 'Neutral'), target: info.target, summary: body, url: info.url });
-    } else {
-      const relPath = info.category === 'task'
-        ? `5. Tasks/${intr.todayStr()}_${intr.sanitizeFilename(info.title || '할일')}.md`
-        : `0. Inbox/${intr.todayStr()}_${intr.sanitizeFilename(info.title || '빠른메모')}.md`;
-      const md = v.serializeFrontmatterJS({
-        entity: info.category === 'task' ? '할일' : '자료',
-        kind: info.category === 'task' ? '할일' : (info.category === 'ref' ? '참고' : '생각'),
-        do_date: info.category === 'task' ? intr.todayStr() : undefined,
-        ai_auto_category: info.category,
-        needs_ai_triage: true,
-        ticker: info.ticker || '',
-        captured: intr.todayStr(),
-        publish: false,
-      }, `## 원래 메모\n${body}\n`);
-      await intr.commitNoteToVaultOrQueue(relPath, md, `feat(home): smart capture ${info.title}`);
+    const override = getHomeOverrideValues();
+    const res = await v18.executeSmartCapture({ rawText, files, override, dispatchWorkflow: false });
+    if (res.empty) {
+      toast('메모를 입력하거나 파일을 첨부해 주세요.');
+      return;
     }
     V19.homeFiles = [];
     V19.homeOverride = { category: '', ticker: '', stance: '' };

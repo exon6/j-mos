@@ -5,6 +5,8 @@
   const REPO_DEFAULT = "exon6/j-mos-vault";
   const SHELL_REPO = "exon6/j-mos";
   const LEGACY_VAULT_REPO = "exon6/obsidian-vault";
+  const SYNC_QUEUE_KEY = "jmos_vault_sync_queue_v1";
+  const LEGACY_EDITS_KEY = "sigma_web_local_edits_v1";
   const STORAGE_KEYS = {
     theme: "sigma_web_theme_v2",
     market: "sigma_web_market",
@@ -375,10 +377,12 @@
     }
     const knownSha = state.remoteShas[relPath];
     if (knownSha && sha && knownSha !== sha) {
-      const force = window.confirm(
-        `[충돌 감지] '${relPath}' 파일이 방금 전 Google Drive 동기화나 다른 기기에서 변경되었습니다.\n` +
-        `그래도 현재 웹 내용으로 덮어쓸까요? (취소 후 SYNC ↗ 버튼을 누르면 최신본을 불러옵니다)`
-      );
+      const force = await openConfirmDialog({
+        title: "원격 파일 충돌 감지",
+        message: `'${relPath}' 파일이 방금 전 Google Drive 동기화나 다른 기기에서 변경되었습니다.\n그래도 현재 웹 내용으로 덮어쓸까요? (취소 후 SYNC ↗ 버튼을 누르면 최신본을 불러옵니다)`,
+        confirmText: "덮어쓰기",
+        cancelText: "취소",
+      });
       if (!force) {
         throw new Error("CANCELLED — 원격 변경 감지(SYNC ↗로 최신본 확인 필요)");
       }
@@ -537,27 +541,166 @@
     applyLocalEditsFromStorage();
   }
 
-  function applyLocalEditsFromStorage() {
+  function readSyncQueueLS() {
     try {
-      const raw = localStorage.getItem("sigma_web_local_edits_v1");
-      if (!raw) return;
-      const map = JSON.parse(raw);
-      if (!map || typeof map !== "object") return;
-      for (const [relPath, mdText] of Object.entries(map)) {
-        if (typeof mdText === "string") {
-          upsertNoteInMemory(relPath, mdText, false);
-        }
+      const raw = localStorage.getItem(SYNC_QUEUE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeSyncQueueLS(list) {
+    try {
+      localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(list));
+      if (window.JMOS && typeof window.JMOS.reloadSyncQueueFromStorage === "function") {
+        window.JMOS.reloadSyncQueueFromStorage();
       }
     } catch (_) {}
   }
 
-  function saveLocalEditToStorage(relPath, rawMarkdown) {
+  function migrateLegacyLocalEditsToQueue() {
     try {
-      const raw = localStorage.getItem("sigma_web_local_edits_v1");
-      const map = raw ? JSON.parse(raw) : {};
-      map[relPath] = rawMarkdown;
-      localStorage.setItem("sigma_web_local_edits_v1", JSON.stringify(map));
+      const raw = localStorage.getItem(LEGACY_EDITS_KEY);
+      if (!raw) return;
+      const map = JSON.parse(raw);
+      if (map && typeof map === "object") {
+        const queue = readSyncQueueLS();
+        let changed = false;
+        for (const [relPath, mdText] of Object.entries(map)) {
+          if (typeof mdText === "string" && !queue.some((x) => x.path === relPath)) {
+            queue.push({
+              path: relPath,
+              content: mdText,
+              msg: `chore(sync): migrated local edit ${relPath}`,
+              at: todayStr(),
+            });
+            changed = true;
+          }
+        }
+        if (changed) writeSyncQueueLS(queue);
+      }
+      localStorage.removeItem(LEGACY_EDITS_KEY);
     } catch (_) {}
+  }
+
+  function applyLocalEditsFromStorage() {
+    migrateLegacyLocalEditsToQueue();
+    const queue = readSyncQueueLS();
+    for (const item of queue) {
+      if (item && item.path && typeof item.content === "string") {
+        upsertNoteInMemory(item.path, item.content, false);
+      }
+    }
+  }
+
+  function saveLocalEditToStorage(relPath, rawMarkdown, commitMsg = "") {
+    const queue = readSyncQueueLS();
+    const idx = queue.findIndex((x) => x.path === relPath);
+    const entry = {
+      path: relPath,
+      content: rawMarkdown,
+      msg: commitMsg || `docs(vault): update ${relPath} via J·MOS`,
+      at: todayStr(),
+    };
+    if (idx >= 0) queue[idx] = entry;
+    else queue.push(entry);
+    writeSyncQueueLS(queue);
+  }
+
+  function removeFromSyncQueueLS(relPath) {
+    const queue = readSyncQueueLS();
+    const next = queue.filter((x) => x.path !== relPath);
+    if (next.length !== queue.length) {
+      writeSyncQueueLS(next);
+    }
+  }
+
+  async function saveNoteToVaultOrQueue(relPath, rawMarkdown, commitMsg) {
+    upsertNoteInMemory(relPath, rawMarkdown, false);
+    if (state.token) {
+      try {
+        await ghPutFile(relPath, rawMarkdown, commitMsg);
+        removeFromSyncQueueLS(relPath);
+        return { synced: true };
+      } catch (err) {
+        saveLocalEditToStorage(relPath, rawMarkdown, commitMsg);
+        return { synced: false, error: err };
+      }
+    }
+    saveLocalEditToStorage(relPath, rawMarkdown, commitMsg);
+    return { synced: false };
+  }
+
+  function openConfirmDialog({ title = "확인", message = "", confirmText = "확인", cancelText = "취소", danger = false } = {}) {
+    const modal = document.getElementById("jmos-dialog-modal");
+    const titleEl = document.getElementById("jmos-dialog-title");
+    const bodyEl = document.getElementById("jmos-dialog-body");
+    if (!modal || !titleEl || !bodyEl) {
+      return Promise.resolve(typeof window.confirm === "function" ? window.confirm(message) : true);
+    }
+    return new Promise((resolve) => {
+      titleEl.textContent = title;
+      bodyEl.innerHTML = `
+        <div style="font-size:13.5px;line-height:1.55;white-space:pre-wrap;margin-bottom:16px;">${esc(message)}</div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="ob-btn ob-btn--sm" id="jmos-dlg-cancel">${esc(cancelText)}</button>
+          <button type="button" class="ob-btn ob-btn--sm ${danger ? "" : "ob-btn--primary"}" id="jmos-dlg-ok" style="${danger ? "background:#dc2626;color:#fff;border-color:#dc2626;" : ""}">${esc(confirmText)}</button>
+        </div>
+      `;
+      const finish = (val) => {
+        modal.classList.remove("open");
+        document.removeEventListener("keydown", onKey);
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") finish(false);
+        else if (e.key === "Enter") finish(true);
+      };
+      document.addEventListener("keydown", onKey);
+      document.getElementById("jmos-dlg-cancel")?.addEventListener("click", () => finish(false), { once: true });
+      document.getElementById("jmos-dlg-ok")?.addEventListener("click", () => finish(true), { once: true });
+      document.getElementById("jmos-dlg-close")?.addEventListener("click", () => finish(false), { once: true });
+      modal.classList.add("open");
+      document.getElementById("jmos-dlg-ok")?.focus();
+    });
+  }
+
+  function openPromptDialog({ title = "입력", message = "", placeholder = "", defaultValue = "", confirmText = "확인", cancelText = "취소" } = {}) {
+    const modal = document.getElementById("jmos-dialog-modal");
+    const titleEl = document.getElementById("jmos-dialog-title");
+    const bodyEl = document.getElementById("jmos-dialog-body");
+    if (!modal || !titleEl || !bodyEl) {
+      return Promise.resolve(typeof window.prompt === "function" ? window.prompt(message, defaultValue) : defaultValue);
+    }
+    return new Promise((resolve) => {
+      titleEl.textContent = title;
+      bodyEl.innerHTML = `
+        ${message ? `<div style="font-size:13px;line-height:1.5;margin-bottom:10px;">${esc(message)}</div>` : ""}
+        <input type="text" id="jmos-dlg-input" class="input" placeholder="${esc(placeholder)}" value="${esc(defaultValue)}" style="margin-bottom:14px;" />
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="ob-btn ob-btn--sm" id="jmos-dlg-cancel">${esc(cancelText)}</button>
+          <button type="button" class="ob-btn ob-btn--sm ob-btn--primary" id="jmos-dlg-ok">${esc(confirmText)}</button>
+        </div>
+      `;
+      const inputEl = document.getElementById("jmos-dlg-input");
+      const finish = (val) => {
+        modal.classList.remove("open");
+        document.removeEventListener("keydown", onKey);
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") finish(null);
+        else if (e.key === "Enter") finish(inputEl ? inputEl.value : "");
+      };
+      document.addEventListener("keydown", onKey);
+      document.getElementById("jmos-dlg-cancel")?.addEventListener("click", () => finish(null), { once: true });
+      document.getElementById("jmos-dlg-ok")?.addEventListener("click", () => finish(inputEl ? inputEl.value : ""), { once: true });
+      document.getElementById("jmos-dlg-close")?.addEventListener("click", () => finish(null), { once: true });
+      modal.classList.add("open");
+      inputEl?.focus();
+    });
   }
 
   function upsertNoteInMemory(relPath, rawMarkdown, persistLocal = true) {
@@ -2606,15 +2749,15 @@
       return;
     }
     const payload = buildNewNotePayload(kind, title, body, opts);
-    upsertNoteInMemory(payload.path, payload.content);
+    if (state.token) showToast(`COMMITTING: ${payload.path}`);
+    const res = await saveNoteToVaultOrQueue(payload.path, payload.content, `feat(inbox): add ${payload.path} via J·MOS Web`);
     renderAll();
-
-    if (state.token) {
-      showToast(`COMMITTING: ${payload.path}`);
-      await ghPutFile(payload.path, payload.content, `feat(inbox): add ${payload.path} via J·MOS Web`);
+    if (res.synced) {
       showToast(`OK — SAVED: ${payload.path}`);
+    } else if (res.error) {
+      showToast(`로컬 대기열에 저장됨 (GitHub 재시도 대기): ${res.error.message}`);
     } else {
-      showToast(`OK — SAVED: ${payload.path}`);
+      showToast(`OK — 로컬 대기열에 저장됨: ${payload.path}`);
     }
   }
 
@@ -2913,15 +3056,12 @@
           nextProps.status = "evergreen";
         }
         const newRaw = serializeFrontmatterJS(nextProps, n.body);
-        upsertNoteInMemory(p, newRaw);
+        const res = await saveNoteToVaultOrQueue(p, newRaw, `chore(triage): ${action} on ${n.name} via TRUTH OS Web`);
         renderAll();
-        if (state.token) {
-          try {
-            await ghPutFile(p, newRaw, `chore(triage): ${action} on ${n.name} via TRUTH OS Web`);
-            showToast(`OK — FRONTMATTER UPDATED (${action})`);
-          } catch (err) {
-            showToast(err.message);
-          }
+        if (res.synced) {
+          showToast(`OK — FRONTMATTER UPDATED (${action})`);
+        } else if (res.error) {
+          showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
         } else {
           showToast(`OK — LOCAL FRONTMATTER UPDATED (${action})`);
         }
@@ -2936,15 +3076,12 @@
         const nextDate = addDaysStr(todayStr(), cycle);
         const nextProps = { ...n.props, next_review: nextDate, updated: todayStr(), review_cycle_days: cycle };
         const newRaw = serializeFrontmatterJS(nextProps, n.body);
-        upsertNoteInMemory(p, newRaw);
+        const res = await saveNoteToVaultOrQueue(p, newRaw, `chore(stocks): review done -> next_review=${nextDate} on ${n.name}`);
         renderAll();
-        if (state.token) {
-          try {
-            await ghPutFile(p, newRaw, `chore(stocks): review done -> next_review=${nextDate} on ${n.name}`);
-            showToast(`OK — 다음 점검일 ${nextDate}로 갱신됨`);
-          } catch (err) {
-            showToast(err.message);
-          }
+        if (res.synced) {
+          showToast(`OK — 다음 점검일 ${nextDate}로 갱신됨`);
+        } else if (res.error) {
+          showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
         } else {
           showToast(`OK — 다음 점검일 ${nextDate}로 로컬 갱신됨`);
         }
@@ -3029,7 +3166,11 @@
           ta.value = v;
         }
       } else if (id === "btn-split-new-thought") {
-        const titleInput = window.prompt("새 생각 노트의 한 문장 제목을 입력하세요:", "");
+        const titleInput = await openPromptDialog({
+          title: "새 생각 노트",
+          message: "새 생각 노트의 한 문장 제목을 입력하세요:",
+          placeholder: "예: 엔비디아 추론 칩 경쟁력 메모",
+        });
         if (!titleInput || !titleInput.trim()) return;
         const leftNote = state.byPath[state.currentNotePath];
         const sourceLabel = leftNote ? `[[${leftNote.name}]]` : "TRUTH OS 좌우 분할 비교";
@@ -3050,19 +3191,12 @@
         const targetPath = (window.SIGMA_V2 && window.SIGMA_V2.state.splitRightPath) || (sel && sel.value);
         if (!ta || !targetPath) return;
         const newRaw = ta.value;
-        upsertNoteInMemory(targetPath, newRaw);
+        if (state.token) showToast(`COMMITTING ${targetPath}...`);
+        const res = await saveNoteToVaultOrQueue(targetPath, newRaw, `docs(vault): update ${targetPath} via TRUTH OS Split Pane`);
         renderAll();
-        if (state.token) {
-          try {
-            showToast(`COMMITTING ${targetPath}...`);
-            await ghPutFile(targetPath, newRaw, `docs(vault): update ${targetPath} via TRUTH OS Split Pane`);
-            showToast(`OK — SAVED: ${targetPath}`);
-          } catch (err) {
-            showToast(err.message);
-          }
-        } else {
-          showToast(`OK — SAVED: ${targetPath}`);
-        }
+        if (res.synced) showToast(`OK — SAVED: ${targetPath}`);
+        else if (res.error) showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
+        else showToast(`OK — 로컬 대기열에 저장됨: ${targetPath}`);
       } else if (id === "btn-cal-prev" || id === "btn-cal-next") {
         if (window.SIGMA_V2) {
           const [yStr, mStr] = window.SIGMA_V2.state.calMonth.split("-");
@@ -3124,19 +3258,12 @@
           ? existing.body
           : `## 오늘 할 일\n![[context.base#이날 할 일]]\n\n## 메모\n\n\n## 오늘 배운 것\n\n\n## 회고\n`;
         const newRaw = serializeFrontmatterJS(props, body);
-        upsertNoteInMemory(relPath, newRaw);
+        if (state.token) showToast(`COMMITTING DAILY NOTE (${dStr})...`);
+        const res = await saveNoteToVaultOrQueue(relPath, newRaw, `docs(daily): update habits & review for ${dStr} via TRUTH OS Web`);
         renderAll();
-        if (state.token) {
-          try {
-            showToast(`COMMITTING DAILY NOTE (${dStr})...`);
-            await ghPutFile(relPath, newRaw, `docs(daily): update habits & review for ${dStr} via TRUTH OS Web`);
-            showToast(`OK — DAILY NOTE SAVED (${dStr})`);
-          } catch (err) {
-            showToast(err.message);
-          }
-        } else {
-          showToast(`OK — DAILY NOTE SAVED (${dStr})`);
-        }
+        if (res.synced) showToast(`OK — DAILY NOTE SAVED (${dStr})`);
+        else if (res.error) showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
+        else showToast(`OK — 로컬 대기열에 저장됨 (${dStr})`);
       } else if (id === "btn-quick-save") {
         const bodyEl = document.getElementById("quick-body");
         const body = (bodyEl?.value || "").trim();
@@ -3221,9 +3348,12 @@
         }
       } else if (id === "btn-toggle-edit") {
         if (!state.editingNote && state.safeWriteMode) {
-          const ok = window.confirm(
-            "[Safe Write 모드] 집 PC Obsidian(Google Drive)과의 동시 편집 충돌을 줄이기 위해 웹 전체 편집은 권장하지 않습니다.\n이 노트의 전체 편집 모드를 열까요?"
-          );
+          const ok = await openConfirmDialog({
+            title: "Safe Write 모드 확인",
+            message: "집 PC Obsidian(Google Drive)과의 동시 편집 충돌을 줄이기 위해 웹 전체 편집은 권장하지 않습니다.\n이 노트의 전체 편집 모드를 열까요?",
+            confirmText: "편집 열기",
+            cancelText: "취소",
+          });
           if (!ok) return;
         }
         state.editingNote = !state.editingNote;
@@ -3249,26 +3379,23 @@
           const prevOrig = prevNote.body.split("## 원래 메모")[1] || "";
           const nextOrig = newRaw.includes("## 원래 메모") ? (newRaw.split("## 원래 메모")[1] || "") : null;
           if (nextOrig === null || nextOrig.trim() !== prevOrig.trim()) {
-            const proceed = window.confirm(
-              "[원문 보존 원칙 경고] '## 원래 메모' 섹션이 변경되거나 삭제되었습니다. 그래도 저장할까요?"
-            );
+            const proceed = await openConfirmDialog({
+              title: "원문 보존 원칙 경고",
+              message: "'## 원래 메모' 섹션이 변경되거나 삭제되었습니다. 그래도 저장할까요?",
+              confirmText: "그래도 저장",
+              cancelText: "취소",
+              danger: true,
+            });
             if (!proceed) return;
           }
         }
-        upsertNoteInMemory(state.currentNotePath, newRaw);
         state.editingNote = false;
+        if (state.token) showToast("COMMITTING TO VAULT...");
+        const res = await saveNoteToVaultOrQueue(state.currentNotePath, newRaw, `docs(vault): update ${state.currentNotePath} via TRUTH OS Web`);
         renderAll();
-        if (state.token) {
-          try {
-            showToast("COMMITTING TO VAULT...");
-            await ghPutFile(state.currentNotePath, newRaw, `docs(vault): update ${state.currentNotePath} via TRUTH OS Web`);
-            showToast("OK — SAVED TO VAULT");
-          } catch (err) {
-            showToast(err.message);
-          }
-        } else {
-          showToast("OK — SAVED");
-        }
+        if (res.synced) showToast("OK — SAVED TO VAULT");
+        else if (res.error) showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
+        else showToast("OK — 로컬 대기열에 저장됨");
       } else if (id === "btn-load-full-clipping") {
         const note = state.byPath[state.currentNotePath];
         try {
@@ -3411,18 +3538,11 @@
         if (!note) return;
         note.props.done = e.target.checked;
         const newRaw = serializeFrontmatterJS(note.props, note.body);
-        saveLocalEditToStorage(path, newRaw);
+        const res = await saveNoteToVaultOrQueue(path, newRaw, `feat(tasks): toggle done=${note.props.done} on ${note.name}`);
         renderAll();
-        if (state.token) {
-          try {
-            await ghPutFile(path, newRaw, `feat(tasks): toggle done=${note.props.done} on ${note.name}`);
-            showToast(`OK — TASK UPDATED: ${note.name}`);
-          } catch (err) {
-            showToast(err.message);
-          }
-        } else {
-          showToast(`OK — TASK UPDATED: ${note.name}`);
-        }
+        if (res.synced) showToast(`OK — TASK UPDATED: ${note.name}`);
+        else if (res.error) showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
+        else showToast(`OK — TASK UPDATED (LOCAL QUEUE): ${note.name}`);
       }
     });
 
@@ -3467,6 +3587,9 @@
     todayStr,
     openNote,
     openAuthModal,
+    openConfirmDialog,
+    openPromptDialog,
+    saveNoteToVaultOrQueue,
     ghGetFileRaw,
     ghPutFile,
     ghPutFileBase64,
@@ -3506,6 +3629,7 @@
 
   /* -------------------- Init -------------------- */
   function init() {
+    migrateLegacyLocalEditsToQueue();
     const THEME_DEFAULT_VER_KEY = "jmos_theme_default_ver";
     const THEME_DEFAULT_VER = "19.3-light";
     let savedTheme = localStorage.getItem(STORAGE_KEYS.theme);
