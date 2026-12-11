@@ -25,6 +25,7 @@
     treeQuery: '',
     treeScope: 'all', // all | wiki | recent
     homeFiles: [],
+    homeOverride: { category: '', ticker: '', stance: '' },
     radarTab: '', // '' | tasks_unclassified | tasks_overdue | res_unclassified | ingest
     studioPath: '', // B2: active thought note path in Split Original/AI Studio
     mocBuilderOpen: false, // B3: Structure Note (MOC) auto-builder drawer
@@ -502,6 +503,26 @@
           <div id="jmos-home-ai-preview" class="jmos-ai-preview" style="margin-top:8px;">
             <span style="color:var(--ink-3);font-size:11.5px;">🤖 내용을 적거나 파일을 넣으면 AI 자동 분류 결과가 실시간 표시됩니다.</span>
           </div>
+          <details class="jmos-smart-override" style="margin-top:8px;" ${(V19.homeOverride && (V19.homeOverride.category || V19.homeOverride.ticker || V19.homeOverride.stance)) ? 'open' : ''}>
+            <summary>⚙ 분류 직접 수정 (평소엔 건드릴 필요 없음)</summary>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-top:8px;">
+              <select id="jmos-home-ov-cat" class="input" style="font-size:12px;" onchange="window.JMOS_V19.updateHomeOverride()">
+                <option value="">🤖 AI 자동 선택</option>
+                <option value="macro" ${V19.homeOverride?.category === 'macro' ? 'selected' : ''}>🌐 매크로 뉴스</option>
+                <option value="sa" ${V19.homeOverride?.category === 'sa' ? 'selected' : ''}>📑 종목·SA 클리핑</option>
+                <option value="thought" ${V19.homeOverride?.category === 'thought' ? 'selected' : ''}>💡 생각 노트</option>
+                <option value="ref" ${V19.homeOverride?.category === 'ref' ? 'selected' : ''}>📌 참고·웹클립</option>
+                <option value="task" ${V19.homeOverride?.category === 'task' ? 'selected' : ''}>☑ 할일·일정</option>
+              </select>
+              <input id="jmos-home-ov-ticker" class="input ob-mono" style="font-size:12px;" placeholder="티커 (자동감지)" value="${esc(V19.homeOverride?.ticker || '')}" oninput="window.JMOS_V19.updateHomeOverride()" />
+              <select id="jmos-home-ov-stance" class="input" style="font-size:12px;" onchange="window.JMOS_V19.updateHomeOverride()">
+                <option value="">감성 자동</option>
+                <option value="bullish" ${V19.homeOverride?.stance === 'bullish' ? 'selected' : ''}>▲ 강세 / 리스크온</option>
+                <option value="neutral" ${V19.homeOverride?.stance === 'neutral' ? 'selected' : ''}>◆ 중립</option>
+                <option value="bearish" ${V19.homeOverride?.stance === 'bearish' ? 'selected' : ''}>▼ 약세 / 리스크오프</option>
+              </select>
+            </div>
+          </details>
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap;">
             <button type="button" class="ob-btn ob-btn--primary ob-btn--sm" onclick="window.JMOS_V19.submitHomeSmartInbox()">✨ 저장 + AI 자동 분류 →</button>
           </div>
@@ -826,20 +847,54 @@
     addHomeFiles([]);
   }
 
+  function getMergedHomeAnalysis() {
+    const v18 = V18();
+    const txt = document.getElementById('jmos-home-smart-text')?.value || '';
+    const info = (v18 && v18.analyzeCaptureContent)
+      ? v18.analyzeCaptureContent(txt, V19.homeFiles)
+      : { category: 'thought', folder: '0. Inbox/', title: txt.slice(0, 40), source: 'J·MOS 홈', stance: 'neutral', ticker: '' };
+    const ovCat = document.getElementById('jmos-home-ov-cat')?.value ?? (V19.homeOverride && V19.homeOverride.category) ?? '';
+    const ovTk = ((document.getElementById('jmos-home-ov-ticker')?.value ?? (V19.homeOverride && V19.homeOverride.ticker) ?? '')).trim().toUpperCase();
+    const ovSt = document.getElementById('jmos-home-ov-stance')?.value ?? (V19.homeOverride && V19.homeOverride.stance) ?? '';
+    if (ovCat) {
+      info.category = ovCat;
+      if (ovCat === 'macro') info.folder = '10. Equity Desk/01_Macro_Desk/Clippings/';
+      else if (ovCat === 'sa') info.folder = '6. Resources/Stocks/Clippings/';
+      else if (ovCat === 'task') info.folder = '5. Tasks/';
+      else info.folder = '0. Inbox/';
+    }
+    if (ovTk) info.ticker = ovTk;
+    if (ovSt) info.stance = ovSt;
+    return { txt, info };
+  }
+
+  function updateHomeOverride() {
+    V19.homeOverride = {
+      category: document.getElementById('jmos-home-ov-cat')?.value || '',
+      ticker: (document.getElementById('jmos-home-ov-ticker')?.value || '').trim().toUpperCase(),
+      stance: document.getElementById('jmos-home-ov-stance')?.value || '',
+    };
+    refreshHomeSmartPreview();
+  }
+
   function refreshHomeSmartPreview() {
     const v18 = V18();
     const box = document.getElementById('jmos-home-ai-preview');
-    const txt = document.getElementById('jmos-home-smart-text')?.value || '';
     if (!box || !v18 || !v18.analyzeCaptureContent) return;
+    const { txt, info } = getMergedHomeAnalysis();
     if (!txt.trim() && !V19.homeFiles.length) {
-      box.innerHTML = `<span style="color:var(--ink-3);font-size:11.5px;">🤖 내용을 적거나 파일을 넣으면 AI 자동 분류 결과가 실시간 표시됩니다.</span>`;
+      const ovCat = V19.homeOverride && V19.homeOverride.category;
+      const labels = { macro: '🌐 매크로 뉴스', sa: '📑 종목·SA 클리핑', thought: '💡 생각 노트', ref: '📌 참고·웹클립', task: '☑ 할일·일정' };
+      box.innerHTML = ovCat
+        ? `<span style="color:var(--ink-2);font-size:11.5px;">⚙ 직접 선택됨: <strong>${labels[ovCat] || ovCat}</strong> (내용을 적으면 이 분류로 저장됩니다)</span>`
+        : `<span style="color:var(--ink-3);font-size:11.5px;">🤖 내용을 적거나 파일을 넣으면 AI 자동 분류 결과가 실시간 표시됩니다.</span>`;
       return;
     }
-    const info = v18.analyzeCaptureContent(txt, V19.homeFiles);
     const labels = { macro: '🌐 매크로 뉴스', sa: '📑 종목·SA 클리핑', thought: '💡 생각 노트', ref: '📌 참고·웹클립', task: '☑ 할일·일정' };
+    const isManual = Boolean(V19.homeOverride && V19.homeOverride.category);
     box.innerHTML = `
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <span class="ob-badge ob-badge--ai">🤖 AI 자동분류</span>
+        <span class="ob-badge ob-badge--ai">${isManual ? '⚙ 직접 분류' : '🤖 AI 자동분류'}</span>
         <strong style="font-size:12.5px;">${labels[info.category] || '💡 생각 노트'}</strong>
         ${info.ticker ? `<span class="ob-badge ob-mono">${esc(info.ticker)}</span>` : ''}
         ${info.target ? `<span class="ob-badge ob-mono">목표 ${esc(info.target)}</span>` : ''}
@@ -853,10 +908,10 @@
     const v = V();
     const v18 = V18();
     if (!intr || !v || !v18) return;
-    const txt = (document.getElementById('jmos-home-smart-text')?.value || '').trim();
+    const { txt: rawTxt, info } = getMergedHomeAnalysis();
+    const txt = rawTxt.trim();
     const files = [...V19.homeFiles];
     if (!txt && !files.length) { toast('메모를 입력하거나 파일을 첨부해 주세요.'); return; }
-    const info = v18.analyzeCaptureContent(txt, files);
 
     const links = [];
     for (const file of files) {
@@ -886,12 +941,14 @@
         do_date: info.category === 'task' ? intr.todayStr() : undefined,
         ai_auto_category: info.category,
         needs_ai_triage: true,
+        ticker: info.ticker || '',
         captured: intr.todayStr(),
         publish: false,
       }, `## 원래 메모\n${body}\n`);
       await intr.commitNoteToVaultOrQueue(relPath, md, `feat(home): smart capture ${info.title}`);
     }
     V19.homeFiles = [];
+    V19.homeOverride = { category: '', ticker: '', stance: '' };
     v.renderAll();
   }
 
@@ -2020,6 +2077,7 @@
     renderExplorerV19View,
     // Life Home actions
     submitHomeSmartInbox,
+    updateHomeOverride,
     removeHomeFile,
     addQuickTodayTask,
     openOrCreateTodayDaily,
