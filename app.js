@@ -179,11 +179,50 @@
     return btoa(bin);
   }
 
+  function sanitizePatInput(raw) {
+    return String(raw || "")
+      .replace(/^["'`]+|["'`]+$/g, "")
+      .replace(/[\s\u200B-\u200D\uFEFF]+/g, "");
+  }
+
+  async function verifyGitHubPat(pat) {
+    const clean = sanitizePatInput(pat);
+    if (!clean) return { ok: false, status: 0, message: "GitHub PAT 토큰을 입력하십시오." };
+    if (/[^\x21-\x7E]/.test(clean)) {
+      return { ok: false, status: 0, message: "토큰에 허용되지 않는 특수문자·한글·공백이 포함되어 있습니다." };
+    }
+    try {
+      const res = await fetch("https://api.github.com/user", {
+        headers: {
+          Authorization: `Bearer ${clean}`,
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          message:
+            res.status === 401
+              ? "입력한 GitHub PAT가 만료되었거나 폐기/오타(401 Bad credentials)입니다. GitHub에서 새 토큰을 발급해 주세요."
+              : `GitHub 인증 확인 실패 (${res.status})`,
+        };
+      }
+      return { ok: true, token: clean };
+    } catch (err) {
+      return { ok: false, status: 0, message: `네트워크 오류로 토큰을 검증하지 못했습니다: ${err.message}` };
+    }
+  }
+
   async function ghFetch(apiPath, options = {}) {
-    if (!state.token) throw new Error("ERROR — GitHub PAT 토큰이 연결되지 않은 기기입니다.");
+    const cleanToken = sanitizePatInput(state.token);
+    if (!cleanToken) throw new Error("ERROR — GitHub PAT 토큰이 연결되지 않은 기기입니다.");
+    state.token = cleanToken;
     const headers = Object.assign(
       {
-        Authorization: `Bearer ${state.token}`,
+        Authorization: `Bearer ${cleanToken}`,
         Accept: options.raw ? "application/vnd.github.raw" : "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
       },
@@ -3275,21 +3314,29 @@
           showToast("ERROR — GitHub PAT 토큰을 입력하십시오.");
           return;
         }
+        const verified = await verifyGitHubPat(patVal);
+        if (!verified.ok) {
+          state.lastAuthError = `ERROR — GitHub API (${verified.status || 401}): ${verified.message}`;
+          showToast(verified.message);
+          if (isModal) openAuthModal();
+          return;
+        }
+        const cleanPat = verified.token;
         state.repo = repoVal.trim() || REPO_DEFAULT;
-        state.token = patVal;
+        state.token = cleanPat;
         state.lastAuthError = "";
         localStorage.setItem(STORAGE_KEYS.repo, state.repo);
-        sessionStorage.setItem(STORAGE_KEYS.tokenPlain, patVal);
+        sessionStorage.setItem(STORAGE_KEYS.tokenPlain, cleanPat);
 
         // Save encrypted backup if password provided
         if (pinVal) {
-          const enc = await encryptTokenWithPassword(patVal, pinVal);
+          const enc = await encryptTokenWithPassword(cleanPat, pinVal);
           localStorage.setItem(STORAGE_KEYS.tokenEnc, enc);
         }
 
         // Keep auto-login active in localStorage by default so user NEVER has to re-enter PAT!
         if (remember) {
-          localStorage.setItem(STORAGE_KEYS.tokenPlain, patVal);
+          localStorage.setItem(STORAGE_KEYS.tokenPlain, cleanPat);
         } else {
           localStorage.removeItem(STORAGE_KEYS.tokenPlain);
         }
@@ -3305,7 +3352,7 @@
         const remember = (document.getElementById("unlock-remember-device")?.checked ?? true) === true;
         if (!pinVal || !enc) return;
         try {
-          const pat = await decryptTokenWithPassword(enc, pinVal);
+          const pat = sanitizePatInput(await decryptTokenWithPassword(enc, pinVal));
           state.token = pat;
           sessionStorage.setItem(STORAGE_KEYS.tokenPlain, pat);
           if (remember) {

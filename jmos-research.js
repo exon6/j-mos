@@ -618,6 +618,33 @@
     renderSyncQueueBanner();
   }
 
+  function syncQueueToMemory() {
+    const v = V();
+    if (!v || !Array.isArray(JSTATE.syncQueue) || !JSTATE.syncQueue.length) return;
+    const st = v.getState();
+    if (st.mode === 'locked') return;
+    for (const item of JSTATE.syncQueue) {
+      if (item && item.path && typeof item.content === 'string') {
+        v.upsertNoteInMemory(item.path, item.content, false);
+      }
+    }
+  }
+
+  function clearSyncQueueWithConfirm() {
+    if (!JSTATE.syncQueue.length) return;
+    if (typeof window.confirm === 'function') {
+      const ok = window.confirm('로컬 동기화 대기열을 비울까요? 이미 볼트에 커밋되었거나 백업을 완료한 경우에만 실행하세요.');
+      if (!ok) return;
+    }
+    JSTATE.syncQueue = [];
+    JSTATE.syncErrors = {};
+    saveJsonLS(LS_KEYS.syncQueue, []);
+    renderSyncQueueBanner();
+    const v = V();
+    if (v) v.renderAll();
+    toast('✓ 로컬 대기열을 비웠습니다.');
+  }
+
   function renderSyncQueueBanner() {
     const host = document.getElementById('jmos-sync-queue-banner');
     if (!host) return;
@@ -665,6 +692,7 @@
             <button type="button" class="ob-btn ob-btn--xs" onclick="window.JMOS.copySyncQueueAll()">전체 복사</button>
             <button type="button" class="ob-btn ob-btn--xs" onclick="window.JMOS.downloadSyncQueueMd()">.md 백업</button>
             <button type="button" class="ob-btn ob-btn--xs" onclick="window.JMOS.downloadSyncQueueJson()">.json 백업</button>
+            <button type="button" class="ob-btn ob-btn--xs" onclick="window.JMOS.clearSyncQueueWithConfirm()">대기열 비우기</button>
           </div>
         </div>
         ${itemsHtml}
@@ -1910,6 +1938,7 @@
     copySyncQueueAll,
     downloadSyncQueueMd,
     downloadSyncQueueJson,
+    clearSyncQueueWithConfirm,
     setCaptureMode: (m) => { JSTATE.captureMode = m; renderCaptureModalBody(); },
     setMacroNewsFilter: (f) => { JSTATE.macroNewsFilter = f; const v = V(); if (v) v.renderAll(); },
     saveMacroVerdict: () => {
@@ -2148,6 +2177,7 @@
   };
 
   window.addEventListener('jmos:vault-loaded', () => {
+    syncQueueToMemory();
     mergeVaultStocksIntoFollows();
     ensureCoreData();
     renderSyncQueueBanner();
@@ -2169,10 +2199,12 @@
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
+      syncQueueToMemory();
       ensureCoreData();
       renderSyncQueueBanner();
     });
   } else {
+    syncQueueToMemory();
     ensureCoreData();
     renderSyncQueueBanner();
   }
