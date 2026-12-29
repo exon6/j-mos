@@ -1,4 +1,4 @@
-/* J·MOS // PERSONAL MACRO, ALPHA & LIFE OS (Private Obsidian Vault + Live Macro/Stock Workbench) */
+/* J·MOS // PERSONAL MACRO, ALPHA & LIFE OS (Private GitHub Markdown Vault + Live Macro/Stock Workbench) */
 (function () {
   "use strict";
 
@@ -7,6 +7,8 @@
   const LEGACY_VAULT_REPO = "exon6/obsidian-vault";
   const SYNC_QUEUE_KEY = "jmos_vault_sync_queue_v1";
   const LEGACY_EDITS_KEY = "sigma_web_local_edits_v1";
+  // GitHub 커밋 직후 ~ 볼트 인덱스 재생성 전 사이에 새로고침해도 방금 저장한 내용을 보여 주는 표시용 캐시
+  const RECENT_WRITES_KEY = "jmos_recent_writes_v1";
   const STORAGE_KEYS = {
     theme: "sigma_web_theme_v2",
     market: "sigma_web_market",
@@ -42,6 +44,7 @@
     macroPulse: null,
     conflicts: [],
     remoteShas: {},
+    noteBases: {}, // path -> { sha, raw } : GitHub에서 마지막으로 확인한 원문(충돌 판단 기준)
     defaultBranches: {},
     activeTab: "triage",
     investSubtab: "overview", // overview | macro | alpha | vault_desk
@@ -90,6 +93,10 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function unesc(str) {
+    return String(str ?? "").replace(/&quot;/g, '"').replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&");
   }
 
   function todayStr() {
@@ -362,8 +369,31 @@
     return ghFetch(`/repos/${state.repo}/contents/${encodeRepoPath(relPath)}?ref=${encodeURIComponent(branch)}`, { raw: true });
   }
 
-  async function ghPutFileBase64(relPath, b64Content, commitMsg, targetRepo = state.repo) {
+  // GitHub blob sha를 브라우저에서 계산한다. 원격 파일이 이미 같은 내용인지 확인할 때만 쓴다.
+  async function gitBlobSha(bytes) {
+    try {
+      if (typeof crypto === "undefined" || !crypto.subtle) return "";
+      const head = new TextEncoder().encode(`blob ${bytes.length}\0`);
+      const all = new Uint8Array(head.length + bytes.length);
+      all.set(head, 0);
+      all.set(bytes, head.length);
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", all));
+      return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function conflictCopyPath(relPath) {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stamp = `${todayStr().replace(/-/g, "")}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    return relPath.replace(/(\.[A-Za-z0-9]+)?$/, (ext) => `.conflict-web-${stamp}${ext}`);
+  }
+
+  async function ghPutFileBase64(relPath, b64Content, commitMsg, targetRepo = state.repo, opts = {}) {
     const branch = await ghGetDefaultBranch(targetRepo);
+    const isVault = targetRepo === state.repo;
     let sha = undefined;
     try {
       const existing = await ghFetch(`/repos/${targetRepo}/contents/${encodeRepoPath(relPath)}?ref=${encodeURIComponent(branch)}`);
@@ -375,16 +405,40 @@
       }
       // 404: 신규 파일이므로 sha 없이 PUT 생성
     }
-    const knownSha = state.remoteShas[relPath];
+    if (opts.createOnly && sha) {
+      const err = new Error(`ERROR — 같은 이름의 파일이 이미 있습니다: ${relPath}`);
+      err.code = "EXISTS";
+      throw err;
+    }
+    // baseSha: 편집을 시작할 때 확인한 원격 버전. 없으면 이 탭에서 마지막으로 본 버전을 기준으로 삼는다.
+    const knownSha = opts.baseSha || (isVault ? state.remoteShas[relPath] : "");
     if (knownSha && sha && knownSha !== sha) {
-      const force = await openConfirmDialog({
-        title: "원격 파일 충돌 감지",
-        message: `'${relPath}' 파일이 방금 전 Google Drive 동기화나 다른 기기에서 변경되었습니다.\n그래도 현재 웹 내용으로 덮어쓸까요? (취소 후 SYNC ↗ 버튼을 누르면 최신본을 불러옵니다)`,
-        confirmText: "덮어쓰기",
-        cancelText: "취소",
+      const mine = await gitBlobSha(b64ToBytes(b64Content));
+      if (mine && mine === sha) {
+        // 이전 저장이 실제로는 성공했던 경우(응답만 유실) — 원격이 이미 같은 내용이다.
+        if (isVault) state.remoteShas[relPath] = sha;
+        return { alreadySaved: true, content: { sha } };
+      }
+      const choice = await openChoiceDialog({
+        title: "다른 기기에서 먼저 저장됨",
+        message: `'${relPath}' 파일이 다른 기기(모바일/PC)나 자동 동기화로 바뀌었습니다.\n내 버전을 사본으로 남기면 두 내용이 모두 보존됩니다.`,
+        choices: [
+          { id: "copy", label: "내 버전을 사본으로 저장", primary: true },
+          { id: "force", label: "덮어쓰기", danger: true },
+          { id: "", label: "취소" },
+        ],
       });
-      if (!force) {
-        throw new Error("CANCELLED — 원격 변경 감지(SYNC ↗로 최신본 확인 필요)");
+      if (choice === "copy") {
+        const copyPath = conflictCopyPath(relPath);
+        const res = await ghPutFileBase64(copyPath, b64Content, `docs(vault): keep web copy of ${relPath}`, targetRepo, { createOnly: true });
+        delete state.remoteShas[relPath];
+        delete state.noteBases[relPath];
+        return { ...res, savedAsCopy: copyPath };
+      }
+      if (choice !== "force") {
+        const err = new Error("CANCELLED — 원격 변경 감지(최신본 확인 후 다시 저장)");
+        err.code = "CONFLICT";
+        throw err;
       }
     }
     const putBody = {
@@ -398,14 +452,93 @@
       expectedStatuses: [200, 201],
       body: putBody,
     });
-    if (res && res.content && res.content.sha) {
+    if (isVault && res && res.content && res.content.sha) {
       state.remoteShas[relPath] = res.content.sha;
     }
     return res;
   }
 
-  async function ghPutFile(relPath, contentStr, commitMsg, targetRepo = state.repo) {
-    return ghPutFileBase64(relPath, utf8ToB64(contentStr), commitMsg, targetRepo);
+  async function ghPutFile(relPath, contentStr, commitMsg, targetRepo = state.repo, opts = {}) {
+    const res = await ghPutFileBase64(relPath, utf8ToB64(contentStr), commitMsg, targetRepo, opts);
+    if (targetRepo === state.repo && res) {
+      const savedPath = res.savedAsCopy || relPath;
+      const sha = res.content && res.content.sha;
+      if (sha) state.noteBases[savedPath] = { sha, raw: contentStr };
+      if (/\.md$/i.test(savedPath)) recordRecentWrite(savedPath, contentStr);
+    }
+    return res;
+  }
+
+  /* -------------------- Atomic multi-file commit (이동·이름 변경·삭제·사진 첨부) --------------------
+     build({ read, headSha })가 최신 커밋 기준으로 바꿀 파일 목록을 돌려주면 한 번의 커밋으로 반영한다.
+     그 사이 원격이 바뀌면 fast-forward가 거부되므로, 최신 상태를 다시 읽고 처음부터 계산한다. */
+  async function ghAtomicCommit(message, build) {
+    const repo = state.repo;
+    const branch = await ghGetDefaultBranch(repo);
+    const refPath = `/repos/${repo}/git/refs/heads/${encodeRepoPath(branch)}`;
+    let lastErr = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const ref = await ghFetch(`/repos/${repo}/git/ref/heads/${encodeRepoPath(branch)}`);
+      const headSha = ref.object.sha;
+      const commit = await ghFetch(`/repos/${repo}/git/commits/${headSha}`);
+      const read = async (relPath) => {
+        try {
+          const meta = await ghFetch(`/repos/${repo}/contents/${encodeRepoPath(relPath)}?ref=${headSha}`);
+          if (!meta || !meta.sha || Array.isArray(meta)) return null;
+          let b64 = meta.encoding === "base64" ? meta.content : "";
+          if (!b64 && meta.size) b64 = (await ghFetch(`/repos/${repo}/git/blobs/${meta.sha}`)).content;
+          return { sha: meta.sha, text: () => b64ToUtf8(b64 || "") };
+        } catch (err) {
+          if (err && err.status === 404) return null;
+          throw err;
+        }
+      };
+      const changes = await build({ read, headSha });
+      if (!changes || !changes.length) return { changed: false, changes: [] };
+      const tree = [];
+      for (const c of changes) {
+        if (c.delete) {
+          tree.push({ path: c.path, mode: "100644", type: "blob", sha: null });
+        } else if (c.sha) {
+          tree.push({ path: c.path, mode: "100644", type: "blob", sha: c.sha });
+        } else if (typeof c.base64 === "string") {
+          const blob = await ghFetch(`/repos/${repo}/git/blobs`, { method: "POST", body: { content: c.base64, encoding: "base64" } });
+          tree.push({ path: c.path, mode: "100644", type: "blob", sha: blob.sha });
+        } else {
+          tree.push({ path: c.path, mode: "100644", type: "blob", content: c.content });
+        }
+      }
+      const newTree = await ghFetch(`/repos/${repo}/git/trees`, { method: "POST", body: { base_tree: commit.tree.sha, tree } });
+      const newCommit = await ghFetch(`/repos/${repo}/git/commits`, {
+        method: "POST",
+        body: { message, tree: newTree.sha, parents: [headSha] },
+      });
+      try {
+        await ghFetch(refPath, { method: "PATCH", body: { sha: newCommit.sha, force: false } });
+      } catch (err) {
+        if (err && (err.status === 422 || err.status === 409)) {
+          lastErr = err;
+          continue;
+        }
+        throw err;
+      }
+      for (const c of changes) {
+        delete state.remoteShas[c.path];
+        delete state.noteBases[c.path];
+        if (!/\.md$/i.test(c.path) || c.path.startsWith(".")) continue;
+        if (c.delete) {
+          removeNoteFromMemory(c.path);
+          recordRecentWrite(c.path, null);
+          removeFromSyncQueueLS(c.path);
+        } else if (typeof c.content === "string") {
+          upsertNoteInMemory(c.path, c.content, false);
+          recordRecentWrite(c.path, c.content);
+          removeFromSyncQueueLS(c.path);
+        }
+      }
+      return { changed: true, commitSha: newCommit.sha, changes };
+    }
+    throw lastErr || new Error("ERROR — 원격이 계속 바뀌어 저장하지 못했습니다. 잠시 후 다시 시도하세요.");
   }
 
   async function ghTriggerWorkflow(workflowFile, inputs = {}) {
@@ -443,43 +576,104 @@
   }
 
   function parseScalarJS(v) {
-    let s = String(v ?? "").trim();
-    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
-      s = s.slice(1, -1);
+    const s = String(v ?? "").trim();
+    if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+      // 따옴표로 감싼 값은 문자열이다. "2026"이 숫자로 바뀌거나 \" 가 저장할 때마다 늘어나지 않게 한다.
+      return s.slice(1, -1).replace(/\\(["\\/nrt])/g, (_, c) => ({ n: "\n", r: "\r", t: "\t" })[c] || c);
     }
-    if (s.toLowerCase() === "true") return true;
-    if (s.toLowerCase() === "false") return false;
-    if (/^-?\d+$/.test(s)) return parseInt(s, 10);
+    if (s.length >= 2 && s.startsWith("'") && s.endsWith("'")) {
+      return s.slice(1, -1).replace(/''/g, "'");
+    }
+    if (s.startsWith("[") && s.endsWith("]") && !s.startsWith("[[")) {
+      return splitInlineList(s.slice(1, -1)).map(parseScalarJS);
+    }
+    const low = s.toLowerCase();
+    if (low === "true") return true;
+    if (low === "false") return false;
+    if (s === "~" || low === "null") return "";
+    if (/^-?(0|[1-9]\d*)$/.test(s) && Number.isSafeInteger(Number(s))) return parseInt(s, 10);
     if (/^-?\d+\.\d+$/.test(s)) return parseFloat(s);
     return s;
   }
 
-  function serializeFrontmatterJS(props, body) {
-    const keys = Object.keys(props);
-    if (!keys.length) return body;
-    const lines = ["---"];
-    for (const k of keys) {
-      const val = props[k];
-      if (Array.isArray(val)) {
-        if (!val.length) {
-          lines.push(`${k}: []`);
-        } else {
-          lines.push(`${k}:`);
-          for (const item of val) {
-            const q = String(item).includes("[[") || String(item).includes(":") ? `"${String(item).replace(/"/g, '\\"')}"` : item;
-            lines.push(`  - ${q}`);
-          }
-        }
-      } else if (typeof val === "boolean" || typeof val === "number") {
-        lines.push(`${k}: ${val}`);
+  function splitInlineList(inner) {
+    const out = [];
+    let cur = "";
+    let quote = "";
+    for (const ch of inner) {
+      if (quote) {
+        cur += ch;
+        if (ch === quote) quote = "";
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+        cur += ch;
+      } else if (ch === ",") {
+        if (cur.trim()) out.push(cur);
+        cur = "";
       } else {
-        const str = String(val ?? "");
-        const needsQuote = str.includes("[[") || str.includes(": ") || str.startsWith("#");
-        lines.push(`${k}: ${needsQuote ? `"${str.replace(/"/g, '\\"')}"` : str}`);
+        cur += ch;
       }
     }
+    if (cur.trim()) out.push(cur);
+    return out;
+  }
+
+  function yamlScalar(val) {
+    if (typeof val === "boolean" || typeof val === "number") return String(val);
+    const str = String(val ?? "");
+    if (!str) return "";
+    const risky =
+      /[\n\r\t]/.test(str) ||
+      str !== str.trim() ||
+      str.includes("[[") ||
+      /: |:$| #/.test(str) ||
+      /^[\[\]{}#&*!|>'"%@`,?-]/.test(str) ||
+      /^(true|false|null|~|yes|no|on|off)$/i.test(str) ||
+      /^[-+]?(\d[\d_]*)?\.?\d+(e[-+]?\d+)?$/i.test(str);
+    if (!risky) return str;
+    return `"${str.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r/g, "\\r").replace(/\n/g, "\\n").replace(/\t/g, "\\t")}"`;
+  }
+
+  function yamlEntryLines(key, val) {
+    if (Array.isArray(val)) {
+      if (!val.length) return [`${key}: []`];
+      return [`${key}:`, ...val.map((item) => `  - ${yamlScalar(item)}`)];
+    }
+    const scalar = yamlScalar(val);
+    return [scalar ? `${key}: ${scalar}` : `${key}:`];
+  }
+
+  function serializeFrontmatterJS(props, body) {
+    const keys = Object.keys(props).filter((k) => props[k] !== undefined);
+    if (!keys.length) return body;
+    const lines = ["---"];
+    for (const k of keys) lines.push(...yamlEntryLines(k, props[k]));
     lines.push("---");
     return lines.join("\n") + "\n" + body;
+  }
+
+  // 바뀐 속성만 고친다. 나머지 줄(주석, 따옴표, 순서)과 본문은 바이트 그대로 둔다. 값이 undefined면 그 속성을 지운다.
+  function patchFrontmatterRaw(rawText, patch) {
+    const raw = String(rawText ?? "");
+    const m = raw.match(/^---(\r?\n)([\s\S]*?)\r?\n---(?=\r?\n|$)/);
+    if (!m) {
+      const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+      return Object.keys(clean).length ? serializeFrontmatterJS(clean, raw) : raw;
+    }
+    const eol = m[1];
+    const lines = m[2].split(/\r?\n/);
+    for (const [key, val] of Object.entries(patch)) {
+      const start = lines.findIndex((l) => l.startsWith(`${key}:`) || new RegExp(`^${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+:`).test(l));
+      const next = val === undefined ? [] : yamlEntryLines(key, val);
+      if (start < 0) {
+        lines.push(...next);
+        continue;
+      }
+      let end = start + 1;
+      while (end < lines.length && /^(\s+\S|\s*-\s)/.test(lines[end])) end++;
+      lines.splice(start, end - start, ...next);
+    }
+    return `---${eol}${lines.join(eol)}${eol}---${raw.slice(m[0].length)}`;
   }
 
   const DEFAULT_ALIASES = {
@@ -522,6 +716,8 @@
   }
 
   function indexNotes(data) {
+    state.remoteShas = {};
+    state.noteBases = {};
     state.generatedAt = data.generated_at || "";
     state.notes = data.notes || [];
     state.tickersIndex = data.tickers_index || {};
@@ -534,11 +730,58 @@
     state.byName = {};
     for (const n of state.notes) {
       state.byPath[n.path] = n;
-      if (!state.byName[n.name] || n.top_folder !== "Clippings") {
-        state.byName[n.name] = n;
+      setNoteByName(n);
+    }
+    applyRecentWrites();
+    applyLocalEditsFromStorage();
+  }
+
+  function setNoteByName(note) {
+    const cur = state.byName[note.name];
+    if (!cur || cur.path === note.path || note.top_folder !== "Clippings") state.byName[note.name] = note;
+  }
+
+  /* 방금 커밋한 내용의 표시용 캐시. 원본은 GitHub이며, 인덱스가 다시 만들어지면 항목을 버린다. */
+  function readRecentWrites() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(RECENT_WRITES_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function recordRecentWrite(relPath, content) {
+    if (relPath.startsWith(".")) return;
+    let list = readRecentWrites().filter((x) => x && x.path !== relPath);
+    list.push({ path: relPath, content, at: new Date().toISOString() });
+    list = list.slice(-60);
+    while (list.length) {
+      try {
+        localStorage.setItem(RECENT_WRITES_KEY, JSON.stringify(list));
+        return;
+      } catch (_) {
+        list = list.slice(Math.ceil(list.length / 2)); // 저장 공간이 부족하면 오래된 것부터 버린다
       }
     }
-    applyLocalEditsFromStorage();
+    localStorage.removeItem(RECENT_WRITES_KEY);
+  }
+
+  function applyRecentWrites() {
+    const list = readRecentWrites();
+    if (!list.length) return;
+    // 인덱스 작업이 조금 앞선 커밋을 읽었을 수 있어 3분 여유를 둔다
+    const builtAt = Date.parse(state.generatedAt || "") || 0;
+    const keep = list.filter((x) => x && x.path && (Date.parse(x.at) || 0) + 180000 > builtAt);
+    for (const x of keep) {
+      if (x.content === null) removeNoteFromMemory(x.path);
+      else if (typeof x.content === "string") upsertNoteInMemory(x.path, x.content, false);
+    }
+    if (keep.length !== list.length) {
+      try {
+        localStorage.setItem(RECENT_WRITES_KEY, JSON.stringify(keep));
+      } catch (_) {}
+    }
   }
 
   function readSyncQueueLS() {
@@ -551,13 +794,17 @@
     }
   }
 
+  // 저장에 실패하면(브라우저 저장 공간 부족 등) false. 호출한 쪽이 사용자에게 알려야 한다.
   function writeSyncQueueLS(list) {
     try {
       localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(list));
-      if (window.JMOS && typeof window.JMOS.reloadSyncQueueFromStorage === "function") {
-        window.JMOS.reloadSyncQueueFromStorage();
-      }
-    } catch (_) {}
+    } catch (_) {
+      return false;
+    }
+    if (window.JMOS && typeof window.JMOS.reloadSyncQueueFromStorage === "function") {
+      window.JMOS.reloadSyncQueueFromStorage();
+    }
+    return true;
   }
 
   function migrateLegacyLocalEditsToQueue() {
@@ -579,7 +826,8 @@
             changed = true;
           }
         }
-        if (changed) writeSyncQueueLS(queue);
+        // 대기열에 안전하게 옮긴 뒤에만 예전 키를 지운다
+        if (changed && !writeSyncQueueLS(queue)) return;
       }
       localStorage.removeItem(LEGACY_EDITS_KEY);
     } catch (_) {}
@@ -595,18 +843,22 @@
     }
   }
 
-  function saveLocalEditToStorage(relPath, rawMarkdown, commitMsg = "") {
+  function saveLocalEditToStorage(relPath, rawMarkdown, commitMsg = "", baseSha = "") {
     const queue = readSyncQueueLS();
     const idx = queue.findIndex((x) => x.path === relPath);
+    const d = new Date();
     const entry = {
       path: relPath,
       content: rawMarkdown,
       msg: commitMsg || `docs(vault): update ${relPath} via J·MOS`,
-      at: todayStr(),
+      at: `${todayStr()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`,
     };
+    // 선택 필드: 편집을 시작한 원격 버전. 재동기화할 때 그 사이 바뀌었는지 판단한다. 없는 예전 항목도 그대로 처리된다.
+    const base = (idx >= 0 && queue[idx].baseSha) || baseSha;
+    if (base) entry.baseSha = base;
     if (idx >= 0) queue[idx] = entry;
     else queue.push(entry);
-    writeSyncQueueLS(queue);
+    return writeSyncQueueLS(queue);
   }
 
   function removeFromSyncQueueLS(relPath) {
@@ -617,20 +869,244 @@
     }
   }
 
-  async function saveNoteToVaultOrQueue(relPath, rawMarkdown, commitMsg) {
-    upsertNoteInMemory(relPath, rawMarkdown, false);
+  /* 노트 전체 저장. opts.baseSha: 편집 시작 시점의 원격 버전, opts.createOnly: 새 파일만 허용(덮어쓰기 금지) */
+  async function saveNoteToVaultOrQueue(relPath, rawMarkdown, commitMsg, opts = {}) {
+    const known = state.byPath[relPath];
+    if (known && known.truncated && !opts.isFullText) {
+      // 미리보기만 있는 노트를 저장하면 뒷부분이 사라진다
+      return { synced: false, queued: false, error: new Error("ERROR — 본문 일부만 불러온 노트라 저장하지 않았습니다. 전체 본문을 연 뒤 다시 저장하세요.") };
+    }
+    const pendingItem = pendingQueueItem(relPath);
+    let base = opts.createOnly ? "" : opts.baseSha || (pendingItem && pendingItem.baseSha) || (state.noteBases[relPath] && state.noteBases[relPath].sha) || "";
+    const queueIt = (error) => {
+      upsertNoteInMemory(relPath, rawMarkdown, false);
+      const queued = saveLocalEditToStorage(relPath, rawMarkdown, commitMsg, base);
+      if (queued) return { synced: false, queued: true, error };
+      return { synced: false, queued: false, error: new Error("ERROR — 브라우저 저장 공간이 부족해 보관하지 못했습니다. 내용을 복사해 두고 대기열을 먼저 동기화하세요.") };
+    };
+    if (!state.token) return queueIt();
+    try {
+      if (!base && known && !pendingItem && !opts.createOnly) {
+        // 인덱스에서 읽은 내용을 고친 저장. 그 본문이 지금 원격과 같을 때만 그대로 저장하고, 다르면 충돌로 다룬다.
+        try {
+          const remoteRaw = await ghGetFileRaw(relPath);
+          const same = parseFrontmatterJS(remoteRaw).body.trim() === String(known.body || "").trim();
+          base = same ? state.remoteShas[relPath] || "" : "unknown-base";
+        } catch (err) {
+          if (!err || err.status !== 404) throw err;
+        }
+      }
+      const res = await ghPutFile(relPath, rawMarkdown, commitMsg, state.repo, { baseSha: base, createOnly: opts.createOnly });
+      if (res && res.savedAsCopy) {
+        upsertNoteInMemory(res.savedAsCopy, rawMarkdown, false);
+        removeFromSyncQueueLS(relPath);
+        await refreshNoteFromGitHub(relPath).catch(() => {});
+        return { synced: true, savedAsCopy: res.savedAsCopy };
+      }
+      upsertNoteInMemory(relPath, rawMarkdown, false);
+      removeFromSyncQueueLS(relPath);
+      return { synced: true };
+    } catch (err) {
+      if (err && err.code === "EXISTS") return { synced: false, queued: false, error: err };
+      return queueIt(err);
+    }
+  }
+
+  function describeSaveResult(res, okMsg) {
+    if (!res) return "ERROR — 저장 결과를 확인하지 못했습니다.";
+    if (res.savedAsCopy) return `내 버전을 사본으로 저장했습니다: ${res.savedAsCopy}`;
+    if (res.synced) return okMsg;
+    if (res.queued) {
+      return res.error ? `로컬 대기열에 저장됨 (GitHub 재시도 대기): ${res.error.message}` : `${okMsg} (로컬 대기열)`;
+    }
+    return res.error ? res.error.message : "ERROR — 저장하지 못했습니다.";
+  }
+
+  function pendingQueueItem(relPath) {
+    return readSyncQueueLS().find((x) => x && x.path === relPath && typeof x.content === "string") || null;
+  }
+
+  // GitHub 최신 원문을 읽어 메모리와 충돌 기준을 갱신한다. 대기열에 내 수정본이 있으면 그것을 우선 보여 준다.
+  async function refreshNoteFromGitHub(relPath) {
+    const raw = await ghGetFileRaw(relPath);
+    state.noteBases[relPath] = { sha: state.remoteShas[relPath] || "", raw };
+    const pending = pendingQueueItem(relPath);
+    upsertNoteInMemory(relPath, pending ? pending.content : raw, false);
+    return { raw, pending };
+  }
+
+  // 편집기에 올릴 원문. 연결돼 있으면 항상 최신본을 받아, 오래된 인덱스 위에서 편집하지 않게 한다.
+  async function loadNoteForEdit(relPath) {
+    const note = state.byPath[relPath];
     if (state.token) {
       try {
-        await ghPutFile(relPath, rawMarkdown, commitMsg);
+        const { raw, pending } = await refreshNoteFromGitHub(relPath);
+        return { raw: pending ? pending.content : raw, baseSha: (pending && pending.baseSha) || state.remoteShas[relPath] || "", fresh: true };
+      } catch (err) {
+        const pending = pendingQueueItem(relPath);
+        if (pending) return { raw: pending.content, baseSha: pending.baseSha || "", fresh: false };
+        if (!note || note.truncated) throw err;
+        return { raw: serializeFrontmatterJS(note.props, note.body), baseSha: "", fresh: false, error: err };
+      }
+    }
+    if (!note || note.truncated) throw new Error("ERROR — 본문 일부만 있는 노트입니다. 볼트를 연결하면 전체를 편집할 수 있습니다.");
+    const pending = pendingQueueItem(relPath);
+    return { raw: pending ? pending.content : serializeFrontmatterJS(note.props, note.body), baseSha: (pending && pending.baseSha) || "", fresh: false };
+  }
+
+  /* 체크·분류·점검일처럼 속성 몇 개만 바꾸는 저장. 최신 원문을 받아 그 속성만 고치므로
+     오래된 인덱스나 잘린 본문이 원격을 덮어쓸 수 없다. editBody(body)로 본문 일부도 함께 바꿀 수 있다. */
+  async function patchNoteProps(relPath, patch, commitMsg, editBody) {
+    const apply = (raw) => {
+      let next = patchFrontmatterRaw(raw, patch);
+      if (editBody) {
+        const m = next.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
+        const head = m ? m[0] : "";
+        next = head + editBody(next.slice(head.length));
+      }
+      return next;
+    };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let base;
+      try {
+        base = await loadNoteForEdit(relPath);
+      } catch (err) {
+        return { synced: false, queued: false, error: err };
+      }
+      const next = apply(base.raw);
+      if (base.fresh && next === base.raw && !pendingQueueItem(relPath)) return { synced: true, unchanged: true };
+      if (!base.fresh || !state.token) {
+        return saveNoteToVaultOrQueue(relPath, next, commitMsg, { baseSha: base.baseSha, isFullText: true });
+      }
+      try {
+        await ghPutFile(relPath, next, commitMsg, state.repo, { baseSha: base.baseSha });
+        upsertNoteInMemory(relPath, next, false);
         removeFromSyncQueueLS(relPath);
         return { synced: true };
       } catch (err) {
-        saveLocalEditToStorage(relPath, rawMarkdown, commitMsg);
-        return { synced: false, error: err };
+        // 읽고 쓰는 사이 다른 기기가 먼저 저장했다면 최신본에 다시 적용한다
+        if (err && err.status === 409 && attempt < 2) continue;
+        upsertNoteInMemory(relPath, next, false);
+        const queued = saveLocalEditToStorage(relPath, next, commitMsg, base.baseSha);
+        return { synced: false, queued, error: err };
       }
     }
-    saveLocalEditToStorage(relPath, rawMarkdown, commitMsg);
-    return { synced: false };
+    return { synced: false, queued: false, error: new Error("ERROR — 저장하지 못했습니다.") };
+  }
+
+  function openChoiceDialog({ title = "선택", message = "", choices = [] } = {}) {
+    const modal = document.getElementById("jmos-dialog-modal");
+    const titleEl = document.getElementById("jmos-dialog-title");
+    const bodyEl = document.getElementById("jmos-dialog-body");
+    if (!modal || !titleEl || !bodyEl) {
+      const danger = choices.find((c) => c.danger);
+      const yes = typeof window.confirm === "function" ? window.confirm(message) : false;
+      return Promise.resolve(yes && danger ? danger.id : "");
+    }
+    return new Promise((resolve) => {
+      titleEl.textContent = title;
+      bodyEl.innerHTML = `
+        <div style="font-size:13.5px;line-height:1.55;white-space:pre-wrap;margin-bottom:16px;">${esc(message)}</div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+          ${choices
+            .map((c, i) => `<button type="button" class="ob-btn ob-btn--sm ${c.primary ? "ob-btn--primary" : ""}" data-choice-idx="${i}" ${c.danger ? 'style="color:#dc2626;border-color:#dc2626;"' : ""}>${esc(c.label)}</button>`)
+            .join("")}
+        </div>`;
+      const closeBtn = document.getElementById("jmos-dlg-close");
+      const finish = (val) => {
+        modal.classList.remove("open");
+        document.removeEventListener("keydown", onKey);
+        bodyEl.removeEventListener("click", onPick);
+        closeBtn?.removeEventListener("click", onClose);
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") finish("");
+      };
+      const onClose = () => finish("");
+      const onPick = (e) => {
+        const btn = e.target.closest("[data-choice-idx]");
+        if (btn) finish(choices[Number(btn.getAttribute("data-choice-idx"))].id);
+      };
+      document.addEventListener("keydown", onKey);
+      bodyEl.addEventListener("click", onPick);
+      closeBtn?.addEventListener("click", onClose);
+      modal.classList.add("open");
+      bodyEl.querySelector("[data-choice-idx]")?.focus();
+    });
+  }
+
+  /* 데일리 노트: 볼트의 템플릿으로 만들고, 있으면 해당 속성만 고친다 */
+  function buildDailyNote(dateStr) {
+    const tpl = state.byPath["7. Template/Daily Note.md"];
+    if (tpl && !tpl.truncated && tpl.props.journal === "데일리") {
+      const fill = (v) => (typeof v === "string" ? v.replace(/\{\{date(?::[^}]*)?\}\}/g, dateStr) : v);
+      const props = Object.fromEntries(Object.entries(tpl.props).map(([k, v]) => [k, fill(v)]));
+      return serializeFrontmatterJS({ ...props, date: dateStr }, fill(tpl.body));
+    }
+    return serializeFrontmatterJS(
+      {
+        entity: "저널",
+        journal: "데일리",
+        date: dateStr,
+        tags: ["daily"],
+        one_thing: "",
+        learned: "",
+        win: "",
+        miss: "",
+        tomorrow: "",
+        energy: "",
+        habit_운동: false,
+        habit_저녁금식: false,
+        habit_공부: false,
+      },
+      "## 오늘 할 일\n![[context.base#이날 할 일]]\n\n## 메모\n\n\n## 오늘 배운 것\n\n\n## 회고\n"
+    );
+  }
+
+  async function saveDailyFields(dateStr, fields) {
+    const relPath = `1. Daily Note/${dateStr}.md`;
+    const msg = `docs(daily): update ${dateStr} via J·MOS`;
+    if (!state.byPath[relPath]) {
+      const raw = patchFrontmatterRaw(buildDailyNote(dateStr), fields);
+      const res = await saveNoteToVaultOrQueue(relPath, raw, msg, { createOnly: true });
+      // 다른 기기가 방금 만든 노트라면 아래에서 속성만 고친다
+      if (!(res.error && res.error.code === "EXISTS")) return { ...res, path: relPath };
+    }
+    return { ...(await patchNoteProps(relPath, fields, msg)), path: relPath };
+  }
+
+  /* MD 클리핑 보관. 원본 바이트 그대로, 이미 있는 이름은 덮어쓰지 않는다. 연결 전이면 대기열에 보관한다. */
+  async function saveClippingFiles(files) {
+    const saved = [];
+    const failed = [];
+    for (const file of files) {
+      try {
+        if (!/\.(md|markdown|txt)$/i.test(file.name)) throw new Error("MD 파일만 올릴 수 있습니다");
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (!bytes.length) throw new Error("빈 파일");
+        if (bytes.length > 2 * 1024 * 1024) throw new Error("2MB 초과");
+        let text;
+        try {
+          text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+        } catch (_) {
+          throw new Error("UTF-8 텍스트가 아님");
+        }
+        if (text.includes("\u0000")) throw new Error("텍스트 파일이 아님");
+        const base = `Clippings/${cleanNoteTitle(file.name.replace(/\.(md|markdown|txt)$/i, ""))}.md`;
+        const same = state.byPath[base];
+        if (same && !same.truncated && same.body.trim() === parseFrontmatterJS(text).body.trim()) {
+          saved.push({ name: file.name, path: base, duplicate: true });
+          continue;
+        }
+        const res = await createNote(base, text, `feat(clippings): upload ${file.name} via J·MOS`);
+        if (!res.synced && !res.queued) throw res.error || new Error("저장 실패");
+        saved.push({ name: file.name, path: res.path, queued: !res.synced });
+      } catch (err) {
+        failed.push({ name: file.name, reason: String((err && err.message) || err) });
+      }
+    }
+    return { saved, failed };
   }
 
   function openConfirmDialog({ title = "확인", message = "", confirmText = "확인", cancelText = "취소", danger = false } = {}) {
@@ -703,6 +1179,54 @@
     });
   }
 
+  function extractWikilinks(text) {
+    const seen = [];
+    for (const m of String(text || "").matchAll(/!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) {
+      const clean = m[1].trim();
+      if (clean && !clean.endsWith(".base") && !seen.includes(clean)) seen.push(clean);
+    }
+    return seen;
+  }
+
+  const asList = (v) => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]).map((x) => String(x).trim()).filter(Boolean);
+
+  // 볼트 인덱서(sigma-web-build.py)와 같은 규칙으로 파생 값을 계산한다. 웹에서 만든 노트도 재빌드 전부터 똑같이 보인다.
+  function deriveNoteMeta(topFolder, props, body) {
+    const gen = String(props.generated_by || "").trim().toLowerCase();
+    let layer = "human";
+    if (topFolder === "Clippings") layer = "raw";
+    else if (["raw", "llm", "hybrid", "human"].includes(gen)) layer = gen;
+    else if (topFolder === "9. Wiki") layer = "llm";
+    else if (body.includes("## 원래 메모") && body.includes("AI 확장")) layer = "hybrid";
+
+    const explicit = String(props.status || "").trim().toLowerCase();
+    let status = "evergreen";
+    if (["raw", "processing", "evergreen", "archived"].includes(explicit)) status = explicit;
+    else if (topFolder === "0. Inbox") status = props.done === true ? "evergreen" : "raw";
+    else if (topFolder === "9. Wiki") status = "evergreen";
+    else if (props.kind === "생각") status = props.stage === "영구" ? "evergreen" : "processing";
+    else if (topFolder === "5. Tasks") status = props.done === true ? "evergreen" : "processing";
+
+    const split = (v) => asList(v).flatMap((x) => x.split(/[,/]/)).map((x) => x.trim().toUpperCase()).filter(Boolean);
+    const tickers = Array.from(new Set([...split(props.ticker), ...split(props.tickers)]));
+    return { author_layer: layer, status, tickers, themes: asList(props.themes) };
+  }
+
+  function relinkNote(note, prevLinks) {
+    for (const l of prevLinks || []) {
+      const t = resolveNoteLink(l);
+      if (t && Array.isArray(t.backlinks)) t.backlinks = t.backlinks.filter((p) => p !== note.path);
+    }
+    for (const l of note.links) {
+      const t = resolveNoteLink(l);
+      if (t && t.path !== note.path) {
+        t.backlinks = Array.isArray(t.backlinks) ? t.backlinks : [];
+        if (!t.backlinks.includes(note.path)) t.backlinks.push(note.path);
+        if (note.props.wiki_type === "source") t.has_source_backlink = true;
+      }
+    }
+  }
+
   function upsertNoteInMemory(relPath, rawMarkdown, persistLocal = true) {
     const parts = relPath.split("/");
     const name = parts[parts.length - 1].replace(/\.md$/i, "");
@@ -710,6 +1234,12 @@
     const topFolder = parts.length > 1 ? parts[0] : "(root)";
     const { props, body } = parseFrontmatterJS(rawMarkdown);
     const existing = state.byPath[relPath];
+    const meta = deriveNoteMeta(topFolder, props, body);
+    let backlinks = existing ? existing.backlinks || [] : [];
+    if (!existing) {
+      // 아직 없던 이름을 가리키던 링크가 이 노트로 이어진다
+      backlinks = state.notes.filter((n) => (n.links || []).some((l) => l === name || l === relPath || l === relPath.replace(/\.md$/i, ""))).map((n) => n.path);
+    }
     const note = {
       path: relPath,
       name,
@@ -719,24 +1249,68 @@
       body,
       truncated: false,
       size: new TextEncoder().encode(rawMarkdown).length,
-      ctime: existing ? existing.ctime : todayStr(),
+      ctime: String(props.created || props.captured || (existing && existing.ctime) || todayStr()).slice(0, 10),
       mtime: todayStr(),
-      links: existing ? existing.links : [],
-      backlinks: existing ? existing.backlinks : [],
+      links: extractWikilinks(rawMarkdown),
+      backlinks,
       has_source_backlink: existing ? existing.has_source_backlink : false,
+      stale_sources: (existing && existing.stale_sources) || [],
+      review_days_left: props.next_review ? daysBetween(props.next_review, todayStr()) : null,
+      ...meta,
     };
     if (existing) {
+      note.tickers = Array.from(new Set([...meta.tickers, ...(existing.tickers || [])]));
+      note.themes = Array.from(new Set([...meta.themes, ...(existing.themes || [])]));
       const idx = state.notes.indexOf(existing);
       if (idx >= 0) state.notes[idx] = note;
+      else state.notes.unshift(note);
     } else {
       state.notes.unshift(note);
     }
     state.byPath[relPath] = note;
-    state.byName[name] = note;
+    setNoteByName(note);
+    relinkNote(note, existing ? existing.links : []);
     if (persistLocal) {
       saveLocalEditToStorage(relPath, rawMarkdown);
     }
     return note;
+  }
+
+  function removeNoteFromMemory(relPath) {
+    const note = state.byPath[relPath];
+    if (!note) return;
+    state.notes = state.notes.filter((n) => n !== note);
+    delete state.byPath[relPath];
+    if (state.byName[note.name] === note) {
+      delete state.byName[note.name];
+      const other = state.notes.find((n) => n.name === note.name);
+      if (other) state.byName[note.name] = other;
+    }
+    for (const n of state.notes) {
+      if (Array.isArray(n.backlinks) && n.backlinks.includes(relPath)) n.backlinks = n.backlinks.filter((p) => p !== relPath);
+    }
+  }
+
+  // 같은 이름이 있으면 " 2", " 3"을 붙인다. 기존 노트를 조용히 덮어쓰지 않기 위한 공통 규칙.
+  function uniqueNotePath(relPath) {
+    const m = relPath.match(/^(.*?)(\.[A-Za-z0-9]+)?$/);
+    const [stem, ext] = [m[1], m[2] || ""];
+    const taken = (p) => Boolean(state.byPath[p]) || readSyncQueueLS().some((x) => x && x.path === p);
+    let candidate = relPath;
+    for (let n = 2; taken(candidate); n++) candidate = `${stem} ${n}${ext}`;
+    return candidate;
+  }
+
+  // 새 노트 저장. 인덱스에 아직 없는 원격 파일과 이름이 겹쳐도 다음 번호로 넘어간다.
+  async function createNote(relPath, rawMarkdown, commitMsg) {
+    let target = uniqueNotePath(relPath);
+    const stem = relPath.replace(/\.md$/i, "");
+    for (let n = 2; n < 30; n++) {
+      const res = await saveNoteToVaultOrQueue(target, rawMarkdown, commitMsg, { createOnly: true, isFullText: true });
+      if (!(res.error && res.error.code === "EXISTS")) return { ...res, path: target };
+      target = uniqueNotePath(`${stem} ${n}.md`);
+    }
+    return { synced: false, queued: false, path: target, error: new Error("ERROR — 같은 이름의 노트가 너무 많습니다.") };
   }
 
   async function loadVaultData() {
@@ -765,6 +1339,7 @@
           const parsed = await res.json();
           indexNotes(parsed);
           loadedPublicFiltered = Boolean(parsed.filtered_public);
+          state.publicBundleFull = loadedPublicFiltered && Number(parsed.excluded_count) === 0;
           state.isPublicReadonly = loadedPublicFiltered && !state.token;
           state.mode = state.isPublicReadonly ? "public_readonly" : "ready";
           loadedAny = true;
@@ -773,7 +1348,7 @@
               ? `PUBLIC · ${state.notes.length} NOTES`
               : `LIVE · ${state.notes.length} NOTES`;
           }
-          renderAll();
+          refreshView();
           break;
         }
       } catch (_) {}
@@ -790,7 +1365,7 @@
         state.lastAuthError = "";
         loadedAny = true;
         if (badge) badge.textContent = `LIVE · ${state.notes.length} NOTES`;
-        renderAll();
+        refreshView();
         window.dispatchEvent(new CustomEvent("jmos:vault-loaded", { detail: { mode: "github" } }));
         return;
       } catch (err) {
@@ -810,34 +1385,33 @@
       if (badge && badge.textContent === "LOADING...") {
         badge.textContent = "LOCKED · AUTH";
       }
-      renderAll();
+      refreshView();
       return;
     }
 
     state.mode = state.isPublicReadonly ? "public_readonly" : "ready";
-    renderAll();
+    refreshView();
   }
 
+  // 미리보기만 있는 노트의 전체 본문을 불러온다. 성공하면 true.
   async function ensureFullNoteBody(note) {
-    if (!note || !note.truncated) return;
-    for (const prefix of ["./", "../../"]) {
-      try {
-        const localRes = await fetch(`${prefix}${encodeRepoPath(note.path)}`, { cache: "no-store" });
-        if (localRes.ok) {
-          const raw = await localRes.text();
-          const { body } = parseFrontmatterJS(raw);
-          note.body = body;
-          note.truncated = false;
-          return;
-        }
-      } catch (_) {}
-    }
+    if (!note || !note.truncated) return true;
     if (state.token) {
-      const raw = await ghGetFileRaw(note.path);
-      const { body } = parseFrontmatterJS(raw);
-      note.body = body;
-      note.truncated = false;
+      await refreshNoteFromGitHub(note.path);
+      return true;
     }
+    if (/^(localhost|127\.0\.0\.1|)$/.test(window.location.hostname || "")) {
+      for (const prefix of ["./", "../../"]) {
+        try {
+          const localRes = await fetch(`${prefix}${encodeRepoPath(note.path)}`, { cache: "no-store" });
+          if (localRes.ok) {
+            upsertNoteInMemory(note.path, await localRes.text(), false);
+            return true;
+          }
+        } catch (_) {}
+      }
+    }
+    return false;
   }
 
   function resolveNoteLink(target) {
@@ -857,163 +1431,15 @@
       .replace(/(-\$\d+(?:\.\d+)?[BMK])/g, '<span class="ob-down">▼ $1</span>');
   }
 
-  /* -------------------- Obsidian .base Evaluator -------------------- */
+  /* -------------------- .base 표 (jmos-bases.js의 내장 뷰 엔진) -------------------- */
   function evaluateBaseEmbed(baseSpec, contextNote) {
-    const [baseFile, viewName = ""] = baseSpec.split("#");
-    const baseName = baseFile.split("/").pop().replace(/\.base$/i, "");
-    const today = todayStr();
-
-    if (baseName === "inbox") {
-      if (viewName === "ingest 대기") {
-        const rows = state.notes
-          .filter((n) => n.top_folder === "Clippings" && !n.has_source_backlink)
-          .sort((a, b) => a.ctime.localeCompare(b.ctime));
-        return renderBaseTable(
-          `INGEST QUEUE · 위키 반영 대기 클리핑 (${rows.length})`,
-          ["CLIPPING FILE (CLIPPINGS/)", "SOURCE", "CAPTURED", "AGE"],
-          rows.map((n) => [
-            noteLinkHTML(n.path, n.name),
-            n.props.source ? `<a href="${esc(n.props.source)}" target="_blank" rel="noopener" class="wikilink">LINK ↗</a>` : "−",
-            `<span class="ob-mono">${esc(n.ctime)}</span>`,
-            `<span class="ob-mono">${daysBetween(today, n.ctime) ?? 0}D</span>`,
-          ])
-        );
-      }
-      const rows = state.notes.filter(
-        (n) => n.top_folder === "0. Inbox" && !n.props.entity && n.props.done !== true
-      );
-      return renderBaseTable(
-        `INBOX · 수집함 미분류 메모 (${rows.length})`,
-        ["NOTE", "ENTITY", "BOX", "CAPTURED"],
-        rows.map((n) => [
-          noteLinkHTML(n.path, n.name),
-          `<span class="ob-badge">${esc(n.props.entity || "UNCLASSIFIED")}</span>`,
-          formatPropVal(n.props.box),
-          `<span class="ob-mono">${esc(n.ctime)}</span>`,
-        ]),
-        "미분류 메모가 없습니다."
-      );
+    if (window.JMOS_BASES && typeof window.JMOS_BASES.renderEmbed === "function") {
+      return window.JMOS_BASES.renderEmbed(baseSpec, contextNote);
     }
-
-    if (baseName === "resources") {
-      const pool = state.notes.filter(
-        (n) => (n.top_folder === "0. Inbox" || n.top_folder === "6. Resources") && n.props.entity === "자료" && n.props.importance !== "아카이브"
-      );
-      let rows = pool;
-      if (viewName === "다듬을 생각") {
-        rows = pool.filter((n) => n.props.kind === "생각" && (!n.props.stage || n.props.stage === "임시"));
-      } else if (viewName === "생각") {
-        rows = pool.filter((n) => n.props.kind === "생각");
-      } else if (viewName === "구조 노트") {
-        rows = pool.filter((n) => n.props.kind === "구조");
-      } else if (viewName === "참고") {
-        rows = pool.filter((n) => n.props.kind === "참고");
-      } else if (viewName === "글감") {
-        rows = pool.filter((n) => Array.isArray(n.props.tags) && n.props.tags.includes("글감"));
-      } else if (viewName === "불편") {
-        rows = pool.filter((n) => n.props.kind === "불편");
-      } else if (viewName === "중요") {
-        rows = pool.filter((n) => n.props.importance === "중요");
-      } else if (viewName === "미분류") {
-        rows = pool.filter((n) => {
-          const zk = ["생각", "참고", "구조", "불편"].includes(n.props.kind);
-          const noBox = !n.props.box || (Array.isArray(n.props.box) && !n.props.box.length);
-          return (!zk && noBox) || !n.props.kind || !n.props.importance;
-        });
-      }
-      rows.sort((a, b) => b.mtime.localeCompare(a.mtime));
-      return renderBaseTable(
-        `ZETTELKASTEN · ${viewName || "자료"} (${rows.length})`,
-        ["NOTE", "STAGE / KIND", "SUMMARY", "UPDATED"],
-        rows.map((n) => [
-          noteLinkHTML(n.path, n.name),
-          `<span class="ob-badge ${n.props.stage === "영구" ? "ob-badge--low" : n.props.stage === "임시" ? "ob-badge--warning" : "ob-badge--info"}">${esc(n.props.kind || "자료")}${n.props.stage ? " · " + esc(n.props.stage) : ""}</span>`,
-          esc(n.props.summary || n.body.replace(/^#.*$/gm, "").trim().slice(0, 95)),
-          `<span class="ob-mono">${esc(n.mtime)}</span>`,
-        ])
-      );
-    }
-
-    if (baseName === "stocks") {
-      const pool = state.notes.filter((n) => n.folder === "6. Resources/Stocks" || n.props.kind === "종목");
-      let rows = pool;
-      if (viewName === "보유") rows = pool.filter((n) => n.props.position === "보유");
-      else if (viewName === "점검 필요") {
-        rows = pool.filter((n) => n.props.position !== "매도" && (!n.props.next_review || String(n.props.next_review) <= today));
-      } else if (viewName === "관심") rows = pool.filter((n) => n.props.position === "관심");
-      rows.sort((a, b) => String(a.props.next_review || "").localeCompare(String(b.props.next_review || "")));
-      return renderBaseTable(
-        `CORE HOLDINGS · 종목 · ${viewName || "전체"} (${rows.length})`,
-        ["TICKER / NOTE", "SECTOR", "NEXT REVIEW", "KEY QUESTION", "THESIS"],
-        rows.map((n) => {
-          const tkr = String(n.props.ticker || n.name.split(" ")[0]);
-          return [
-            `<div style="display:flex;align-items:center;gap:10px;">${renderTickerLogoHtml(tkr, { sizeClass: "sm" })}<div><strong class="ob-mono" style="font-size:11.5px;margin-right:5px;">${esc(tkr)}</strong>${noteLinkHTML(n.path, n.name)}</div></div>`,
-            esc(n.props.sector || "−"),
-            `<span class="ob-mono">${esc(n.props.next_review || "−")}</span>`,
-            esc(n.props.question || "−"),
-            esc(n.props.thesis || "−"),
-          ];
-        })
-      );
-    }
-
-    if (baseName === "tasks") {
-      const pool = state.notes.filter((n) => n.top_folder === "5. Tasks" || n.props.entity === "할일");
-      let rows = pool;
-      if (viewName === "오늘") rows = pool.filter((n) => String(n.props.do_date) === today && n.props.type !== "위임");
-      else if (viewName === "일정") rows = pool.filter((n) => n.props.type === "일정" && n.props.done !== true);
-      else if (viewName === "미계획") rows = pool.filter((n) => !n.props.do_date && n.props.done !== true);
-      else if (viewName === "미분류") rows = pool.filter((n) => n.props.done !== true && (!n.props.type || (!n.props.box && !n.props.project)));
-      else if (viewName === "완료") rows = pool.filter((n) => n.props.done === true);
-      else rows = pool.filter((n) => n.props.done !== true);
-      rows.sort((a, b) => String(a.props.do_date || "9999").localeCompare(String(b.props.do_date || "9999")));
-      return renderBaseTable(
-        `TASKS · 할 일 · ${viewName || "ACTIVE"} (${rows.length})`,
-        ["DONE", "TASK", "TYPE", "DO DATE", "TIME", "BOX / PROJECT"],
-        rows.map((n) => [
-          `<input type="checkbox" class="task-toggle" data-path="${esc(n.path)}" ${n.props.done === true ? "checked" : ""} title="완료 상태 토글" />`,
-          noteLinkHTML(n.path, n.name),
-          `<span class="ob-badge">${esc(n.props.type || "일반")}</span>`,
-          `<span class="ob-mono">${esc(n.props.do_date || "−")}</span>`,
-          `<span class="ob-mono">${esc(n.props.planned_time || "−")}</span>`,
-          formatPropVal(n.props.box || n.props.project),
-        ])
-      );
-    }
-
-    if (baseName === "context" && contextNote) {
-      const linked = state.notes.filter(
-        (n) =>
-          n.path !== contextNote.path &&
-          n.top_folder !== "7. Template" &&
-          (n.links.some((l) => cleanWikiTarget(l) === contextNote.name) ||
-            (contextNote.props.wiki && n.links.some((l) => cleanWikiTarget(l) === cleanWikiTarget(contextNote.props.wiki))))
-      );
-      if (viewName === "매매 기록") {
-        const trades = linked.filter((n) => n.props.kind === "매매일지");
-        return renderBaseTable(
-          `TRADES · 연결된 매매 기록 (${trades.length})`,
-          ["DATE", "NOTE", "SIDE", "REASON"],
-          trades.map((n) => [`<span class="ob-mono">${esc(n.props.trade_date || n.ctime)}</span>`, noteLinkHTML(n.path, n.name), esc(n.props.side || "−"), esc(n.props.reason || "−")])
-        );
-      }
-      return renderBaseTable(
-        `BACKLINKS & CONTEXT · 연결된 자료 · 위키 (${linked.length})`,
-        ["NOTE", "FOLDER", "TYPE", "SUMMARY"],
-        linked.slice(0, 25).map((n) => [
-          noteLinkHTML(n.path, n.name),
-          `<span class="ob-badge">${esc(n.top_folder)}</span>`,
-          esc(n.props.kind || n.props.wiki_type || "−"),
-          esc(n.props.summary || n.body.replace(/^#.*$/gm, "").trim().slice(0, 90)),
-        ])
-      );
-    }
-
-    return `<div class="callout"><div class="callout-title">DATABASE VIEW · ${esc(baseSpec)}</div></div>`;
+    return `<div class="callout"><div class="callout-title">표 · ${esc(baseSpec)}</div></div>`;
   }
 
-  function renderBaseTable(title, headers, rows, emptyMsg = "NO RECORDS IN THIS VIEW.") {
+  function renderBaseTable(title, headers, rows, emptyMsg = "표시할 노트가 없습니다.") {
     if (!rows.length) {
       return `<div class="ob-card">
         <div class="ob-card__head"><span>${esc(title)}</span><span class="ob-badge">0</span></div>
@@ -1057,7 +1483,7 @@
     return esc(s);
   }
 
-  /* -------------------- Obsidian Markdown Renderer -------------------- */
+  /* -------------------- Markdown Renderer (위키링크·콜아웃·임베드 지원) -------------------- */
   function renderMarkdown(mdText, contextNote) {
     const lines = String(mdText || "").replace(/\r\n/g, "\n").split("\n");
     const out = [];
@@ -1105,6 +1531,8 @@
         const spec = embedM[1];
         if (spec.includes(".base")) {
           out.push(evaluateBaseEmbed(spec, contextNote));
+        } else if (isImagePath(spec.split("|")[0])) {
+          out.push(renderVaultImage(spec, contextNote));
         } else {
           const target = resolveNoteLink(spec);
           if (target) {
@@ -1112,6 +1540,8 @@
               <div class="callout-title">EMBED · ${noteLinkHTML(target.path, target.name)}</div>
               <div style="font-size:13px;color:var(--muted);">${esc(target.props.summary || target.body.slice(0, 180))}</div>
             </div>`);
+          } else {
+            out.push(`<p>${inlineFormat(`[[${spec}]]`)}</p>`);
           }
         }
         i++;
@@ -1165,9 +1595,9 @@
         continue;
       }
 
-      const hM = line.match(/^(#{1,4})\s+(.*)$/);
+      const hM = line.match(/^(#{1,6})\s+(.*)$/);
       if (hM) {
-        const lvl = hM[1].length;
+        const lvl = Math.min(hM[1].length, 4);
         const headingText = hM[2];
         const isAiHeading = headingText.includes("AI 확장") || headingText.includes("외부 분석");
         out.push(
@@ -1185,13 +1615,15 @@
         continue;
       }
 
-      if (/^\s*([-*•]|\d+\.)\s+/.test(line)) {
+      if (/^\s*([-*•+]|\d+[.)])\s+/.test(line)) {
         const items = [];
-        while (i < lines.length && /^\s*([-*•]|\d+\.)\s+/.test(lines[i])) {
-          items.push(lines[i].replace(/^\s*([-*•]|\d+\.)\s+/, ""));
+        while (i < lines.length && lines[i].trim() && (/^\s*([-*•+]|\d+[.)])\s+/.test(lines[i]) || /^\s{2,}\S/.test(lines[i]))) {
+          const lm = lines[i].match(/^(\s*)([-*•+]|\d+[.)])\s+(.*)$/);
+          if (lm) items.push({ indent: lm[1].replace(/\t/g, "    ").length, ordered: /\d/.test(lm[2]), text: lm[3] });
+          else items[items.length - 1].text += `\n${lines[i].trim()}`;
           i++;
         }
-        out.push(`<ul>${items.map((it) => `<li>${colorizeNumbersInHtml(inlineFormat(it))}</li>`).join("")}</ul>`);
+        out.push(renderListItems(items, contextNote));
         continue;
       }
 
@@ -1207,33 +1639,108 @@
     return out.join("\n");
   }
 
+  function renderListItems(items, contextNote) {
+    let pos = 0;
+    const build = (indent) => {
+      const ordered = items[pos].ordered;
+      const parts = [];
+      while (pos < items.length && items[pos].indent >= indent) {
+        const it = items[pos];
+        if (it.indent > indent) {
+          parts.push(`<li style="list-style:none;">${build(it.indent)}</li>`);
+          continue;
+        }
+        pos++;
+        const box = it.text.match(/^\[([ xX])\]\s+([\s\S]*)$/);
+        const text = box ? box[2] : it.text;
+        const img = text.trim().match(/^!\[\[([^\]]+)\]\]$/);
+        const inner =
+          img && isImagePath(img[1].split("|")[0])
+            ? renderVaultImage(img[1], contextNote)
+            : text.split("\n").map((t) => colorizeNumbersInHtml(inlineFormat(t))).join("<br/>");
+        const child = pos < items.length && items[pos].indent > indent ? build(items[pos].indent) : "";
+        parts.push(
+          box
+            ? `<li class="md-check ${box[1] === " " ? "" : "is-done"}"><input type="checkbox" disabled ${box[1] === " " ? "" : "checked"} aria-label="체크 항목" /> <span>${inner}</span>${child}</li>`
+            : `<li>${inner}${child}</li>`
+        );
+      }
+      return ordered ? `<ol>${parts.join("")}</ol>` : `<ul>${parts.join("")}</ul>`;
+    };
+    let html = "";
+    while (pos < items.length) html += build(items[pos].indent);
+    return html;
+  }
+
+  function isImagePath(p) {
+    return /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(String(p || "").trim());
+  }
+
+  // 볼트 안 사진. 비공개 저장소에 있으므로 jmos-files.js가 연결된 토큰으로 받아 채운다.
+  function renderVaultImage(spec, contextNote) {
+    const [target, alias] = String(spec).split("|");
+    const label = alias && !/^\d+(x\d+)?$/.test(alias.trim()) ? alias.trim() : target.trim().split("/").pop();
+    return `<figure class="vault-img" data-vault-img="${esc(target.trim())}" data-vault-img-from="${esc(contextNote ? contextNote.folder : "")}"><span class="vault-img__wait">🖼 ${esc(label)}</span></figure>`;
+  }
+
+  // 예전 수집함 사이트로 나가던 링크는 앱 안의 수집함으로 연다
+  const LEGACY_INBOX_RE = /^https:\/\/sigma-inbox\.[a-z0-9.-]*chatgpt\.site/;
+
+  // Obsidian 앱 주소(obsidian://open·new·search·daily)를 웹 안의 동작으로 바꾼다.
+  function routeObsidianUri(href) {
+    let action = "";
+    let qs = new URLSearchParams();
+    const plain = String(href || "").replace(/&amp;/g, "&");
+    const m = plain.match(/^obsidian:\/\/([A-Za-z-]+)\/?(?:\?(.*))?$/);
+    if (m) {
+      action = m[1].toLowerCase();
+      qs = new URLSearchParams(m[2] || "");
+    }
+    if (action === "daily") return { attr: 'data-web-route="daily"' };
+    if (action === "search") return { attr: `data-search-query="${esc(qs.get("query") || "")}"` };
+    if (action === "new") {
+      const name = qs.get("file") || qs.get("name") || qs.get("path") || "";
+      return { attr: `data-web-route="new" data-new-title="${esc(name)}" data-new-body="${esc(qs.get("content") || "")}"` };
+    }
+    if (action === "open") {
+      const file = (qs.get("file") || qs.get("path") || "").replace(/\\/g, "/");
+      const note = resolveNoteLink(file);
+      if (note) return { attr: `data-note-path="${esc(note.path)}"` };
+      return { attr: file ? `data-search-query="${esc(file.split("/").pop().replace(/\.md$/i, ""))}"` : 'data-tab="explorer"' };
+    }
+    return { attr: 'data-tab="explorer"' };
+  }
+
   function inlineFormat(text) {
     let s = esc(text);
     s = s.replace(/\\\$/g, "$");
     s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    s = s.replace(/\[\[([^\]]+)\]\]/g, (_, inner) => {
+    s = s.replace(/==([^=\n]+)==/g, "<mark>$1</mark>");
+    s = s.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+    s = s.replace(/!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)/g, '<img class="md-img" src="$2" alt="$1" loading="lazy" referrerpolicy="no-referrer" />');
+    s = s.replace(/!?\[\[([^\]]+)\]\]/g, (_, inner) => {
       const unescaped = inner.replace(/\\\|/g, "|");
       const [targetPart, aliasPart] = unescaped.split("|");
       const cleanName = targetPart.split("#")[0].trim();
       const label = (aliasPart || targetPart).trim();
-      const targetNote = resolveNoteLink(cleanName);
+      const targetNote = resolveNoteLink(unesc(cleanName));
       if (targetNote) {
         return `<a class="wikilink" data-note-path="${esc(targetNote.path)}">${label}</a>`;
       }
-      return `<a class="wikilink" data-search-query="${esc(cleanName)}">${label}</a>`;
+      // esc()를 이미 거친 문자열이라 다시 이스케이프하지 않는다
+      return `<a class="wikilink wikilink--missing" data-missing-note="${cleanName}" title="아직 없는 노트 — 눌러서 만들거나 찾기">${label}</a>`;
     });
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, (_, lbl, href) => {
       const cleanLbl = lbl.trim();
+      if (LEGACY_INBOX_RE.test(href)) {
+        return `<a class="wikilink" data-tab="inbox">${cleanLbl.replace(/\s*↗$/, "")}</a>`;
+      }
       const suffix = cleanLbl.endsWith("↗") ? "" : " ↗";
       return `<a href="${href}" target="_blank" rel="noopener" class="wikilink wikilink--ext">${cleanLbl}${suffix}</a>`;
     });
-    s = s.replace(/\[([^\]]+)\]\((obsidian:\/\/[^)]+)\)/g, (_, lbl, href) => {
-      const cleanLbl = lbl.trim();
-      if (href === "obsidian://daily") {
-        return `<a href="javascript:void(0)" onclick="window.JMOS_V19 && window.JMOS_V19.openOrCreateTodayDaily()" class="wikilink">${cleanLbl}</a>`;
-      }
-      return `<a href="${href}" class="wikilink">${cleanLbl} ↗</a>`;
+    s = s.replace(/\[([^\]]+)\]\((obsidian:\/\/[^)]*)\)/g, (_, lbl, href) => {
+      return `<a class="wikilink" ${routeObsidianUri(href).attr}>${lbl.trim().replace(/\s*↗$/, "")}</a>`;
     });
     return s;
   }
@@ -2467,7 +2974,7 @@
 
     let readerBodyHtml = "";
     if (state.editingNote && !isClipping) {
-      const fullRaw = serializeFrontmatterJS(note.props, note.body);
+      const fullRaw = editorRawFor(note);
       readerBodyHtml = `
         <div style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
@@ -2535,7 +3042,7 @@
                       state.editingNote ? "VIEW MODE" : (state.safeWriteMode ? "FULL EDIT 🔒" : "EDIT NOTE")
                     }</button>`
               }
-              <a href="https://github.com/${esc(state.repo)}/blob/main/${encodeRepoPath(note.path)}" target="_blank" rel="noopener" class="ob-btn ob-btn--xs">GITHUB ↗</a>
+              <a href="https://github.com/${esc(state.repo)}/blob/${encodeRepoPath(state.defaultBranches[state.repo] || "HEAD")}/${encodeRepoPath(note.path)}" target="_blank" rel="noopener" class="ob-btn ob-btn--xs">GITHUB ↗</a>
             </div>
           </div>
           ${readerBodyHtml}
@@ -2544,6 +3051,12 @@
         ${window.SIGMA_V2 ? window.SIGMA_V2.renderSplitPaneRight(state, renderMarkdown, serializeFrontmatterJS) : ""}
       </div>
     `;
+  }
+
+  function editorRawFor(note) {
+    const es = state.editSession;
+    if (es && es.path === note.path) return es.raw;
+    return serializeFrontmatterJS(note.props, note.body);
   }
 
   function normalizeTabRoute(tabId) {
@@ -2558,14 +3071,52 @@
       state.investSubtab = "vault_desk";
     } else if (tabId === "invest") {
       state.activeTab = "invest";
-    } else if (["triage", "thoughts", "explorer"].includes(tabId)) {
+    } else if (["triage", "inbox", "thoughts", "explorer"].includes(tabId)) {
       state.activeTab = tabId;
     } else {
       state.activeTab = "triage";
     }
   }
 
+  /* 데이터가 뒤늦게 도착해 화면을 다시 그릴 때 쓴다. 입력 중이던 글과 커서를 유지한다. */
+  function refreshView() {
+    const container = document.getElementById("view-container");
+    if (!container || typeof container.querySelectorAll !== "function") {
+      renderAll();
+      return;
+    }
+    const where = () => `${state.activeTab}|${state.investSubtab}|${state.currentNotePath}`;
+    const before = where();
+    const kept = [];
+    for (const el of container.querySelectorAll("textarea[id],input[id]")) {
+      if (["checkbox", "radio", "file", "button"].includes(el.type)) continue;
+      if (el.value !== el.defaultValue || el === document.activeElement) {
+        kept.push({ id: el.id, value: el.value, focus: el === document.activeElement, start: el.selectionStart, end: el.selectionEnd, top: el.scrollTop });
+      }
+    }
+    renderAll();
+    if (where() !== before) return;
+    for (const k of kept) {
+      const el = document.getElementById(k.id);
+      if (!el) continue;
+      if (el.value !== k.value) el.value = k.value;
+      if (k.focus) {
+        el.focus({ preventScroll: true });
+        try {
+          el.setSelectionRange(k.start, k.end);
+        } catch (_) {}
+        el.scrollTop = k.top;
+      }
+    }
+  }
+
   function renderAll() {
+    renderAllNow();
+    if (window.JMOS_FILES && typeof window.JMOS_FILES.afterRender === "function") window.JMOS_FILES.afterRender();
+    if (window.JMOS_ALERTS && typeof window.JMOS_ALERTS.refreshBadge === "function") window.JMOS_ALERTS.refreshBadge();
+  }
+
+  function renderAllNow() {
     if (window.JMOS && typeof window.JMOS.renderSyncQueueBanner === "function") {
       window.JMOS.renderSyncQueueBanner();
     }
@@ -2605,6 +3156,12 @@
       return;
     }
 
+    if (state.activeTab === "inbox" && window.JMOS_INBOX) {
+      document.title = "📥 수집함 · J·MOS";
+      window.JMOS_INBOX.renderView(container);
+      return;
+    }
+
     if (state.activeTab === "thoughts") {
       document.title = "💡 생각 · 참고 · 영구노트 · J·MOS";
       if (window.JMOS_V19 && typeof window.JMOS_V19.renderThoughtsV19View === "function") {
@@ -2638,33 +3195,91 @@
   async function openNote(relPath, pushHistory = true) {
     const note = state.byPath[relPath];
     if (!note) {
-      showToast(`ERROR — Note not found: ${relPath}`);
+      showToast(`노트를 찾지 못했습니다: ${relPath}`);
       return;
     }
+    if (state.editingNote && state.currentNotePath !== relPath && !(await confirmLeaveEditor())) return;
     if (pushHistory && state.currentNotePath && state.currentNotePath !== relPath) {
       state.historyStack.push(state.currentNotePath);
     }
     state.currentNotePath = relPath;
     state.editingNote = false;
+    state.editSession = null;
     state.mobileTreeOpen = false;
     state.collapsedFolders[note.top_folder] = false;
     state.activeTab = "explorer";
     renderAll();
     window.scrollTo({ top: 0, behavior: "auto" });
+    try {
+      const hash = `#note/${encodeURIComponent(relPath)}`;
+      if (window.location.hash !== hash) window.history.replaceState(null, "", hash);
+    } catch (_) {}
 
     if (note.truncated) {
       try {
         await ensureFullNoteBody(note);
-        renderAll();
+        if (state.currentNotePath === relPath && !state.editingNote) refreshView();
       } catch (_) {}
     }
   }
 
+  // 새로고침하거나 주소를 저장해도 같은 화면이 열리게 한다
+  function syncTabHash() {
+    const hash = state.activeTab === "explorer" && state.currentNotePath ? `#note/${encodeURIComponent(state.currentNotePath)}` : `#${state.activeTab}`;
+    try {
+      window.history.replaceState(null, "", state.activeTab === "triage" ? window.location.pathname + window.location.search : hash);
+    } catch (_) {}
+  }
+
+  function currentEditorText() {
+    const ta = document.getElementById("note-editor-textarea");
+    return ta ? ta.value : null;
+  }
+
+  async function confirmLeaveEditor() {
+    const text = currentEditorText();
+    if (text === null || !state.editSession || text === state.editSession.raw) return true;
+    return openConfirmDialog({
+      title: "저장하지 않은 편집",
+      message: "편집하던 내용이 저장되지 않았습니다. 버리고 나갈까요?",
+      confirmText: "버리고 나가기",
+      cancelText: "계속 편집",
+      danger: true,
+    });
+  }
+
+  // 최신 원문을 받아 편집기를 연다. 받지 못하고 본문이 일부뿐이면 열지 않는다.
+  async function startEditing(relPath) {
+    const note = state.byPath[relPath];
+    if (!note || note.top_folder === "Clippings") return false;
+    try {
+      const base = await loadNoteForEdit(relPath);
+      state.editSession = { path: relPath, raw: base.raw, baseSha: base.baseSha };
+      if (base.error) showToast(`최신본을 확인하지 못해 불러온 내용으로 편집합니다: ${base.error.message}`);
+      state.editingNote = true;
+      return true;
+    } catch (err) {
+      showToast(err.message);
+      return false;
+    }
+  }
+
+  function cleanNoteTitle(title) {
+    return (
+      String(title || "")
+        .replace(/[\\/:*?"<>|#^[\]]/g, "-")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 80)
+        .replace(/[.\s]+$/, "")
+        .replace(/^\.+/, "") || `메모 ${todayStr()}`
+    );
+  }
+
   function buildNewNotePayload(kind, title, body, opts = {}) {
     const today = todayStr();
-    const safeTitle = title.replace(/[\\/:*?"<>|]/g, "-").trim();
+    const safeTitle = cleanNoteTitle(title);
     const importance = opts.importance || "일반";
-    const dateVal = opts.date || today;
     const sourceVal = opts.source || "J·MOS 웹 수집함";
     const summaryVal = opts.summary || "";
 
@@ -2714,18 +3329,21 @@
         captured: today,
       };
       return {
-        path: `6. Resources/${safeTitle}.md`,
-        content: serializeFrontmatterJS(props, `## 걸린 대목 · 인용\n\n\n## 내 반응 · 생각\n${body.trim()}\n`),
+        path: `6. Resources/References/${safeTitle}.md`,
+        content: serializeFrontmatterJS(props, `## 메모\n${body.trim()}\n`),
       };
     }
 
     if (kind === "task" || kind === "schedule") {
       const props = {
         entity: "할일",
-        type: kind === "schedule" ? "일정" : "일반",
-        priority: importance === "중요" ? 1 : 2,
-        do_date: dateVal,
         done: false,
+        type: kind === "schedule" ? "일정" : "일반",
+        do_date: opts.date || "",
+        priority: importance === "중요" ? 1 : 2,
+        box: ["[[나]]"],
+        captured: today,
+        source: sourceVal,
       };
       return {
         path: `5. Tasks/${safeTitle}.md`,
@@ -2745,20 +3363,15 @@
 
   async function saveNewInboxNote(kind, title, body, opts = {}) {
     if (!title.trim()) {
-      showToast("ERROR — 제목을 입력하십시오.");
-      return;
+      showToast("제목을 입력하세요.");
+      return { synced: false, queued: false };
     }
     const payload = buildNewNotePayload(kind, title, body, opts);
-    if (state.token) showToast(`COMMITTING: ${payload.path}`);
-    const res = await saveNoteToVaultOrQueue(payload.path, payload.content, `feat(inbox): add ${payload.path} via J·MOS Web`);
+    if (state.token) showToast(`저장하는 중: ${payload.path}`);
+    const res = await createNote(payload.path, payload.content, `feat(inbox): add ${payload.path} via J·MOS Web`);
     renderAll();
-    if (res.synced) {
-      showToast(`OK — SAVED: ${payload.path}`);
-    } else if (res.error) {
-      showToast(`로컬 대기열에 저장됨 (GitHub 재시도 대기): ${res.error.message}`);
-    } else {
-      showToast(`OK — 로컬 대기열에 저장됨: ${payload.path}`);
-    }
+    showToast(describeSaveResult(res, `저장했습니다: ${res.path}`));
+    return res;
   }
 
   /* -------------------- Search Modal -------------------- */
@@ -2898,7 +3511,7 @@
       </label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer;">
         <input type="checkbox" id="modal-safe-write" class="task-toggle" ${state.safeWriteMode ? "checked" : ""} />
-        <span><strong>Safe Write 모드 유지</strong> (집 PC Obsidian·Google Drive 충돌 방지를 위해 긴 본문 편집 전 확인)</span>
+        <span><strong>Safe Write 모드 유지</strong> (웹 다중 기기 — 모바일·PC 동시 편집 충돌을 막기 위해 전체 편집 전 확인)</span>
       </label>
       <div style="margin-bottom:16px;">
         <label class="label" style="display:block;margin-bottom:4px;">OPTIONAL PASSWORD · AES-256-GCM 간편 비밀번호 (권장)</label>
@@ -2916,9 +3529,36 @@
   function bindEvents() {
     document.addEventListener("click", async (e) => {
       const target = e.target.closest(
-        "#connection-badge,#brand-home,[data-tab],[data-jump-tab],[data-note-path],[data-search-query],[data-thought-filter],[data-inv-sub],[data-cockpit-ticker],[data-wiki-filter],[data-toggle-folder],[data-chart-ticker],[data-chart-idx],[data-graph-depth],[data-cal-date],[data-remove-clip-idx],[data-hub-ticker],[data-hub-theme],[data-fm-action],[data-review-done],button"
+        "#connection-badge,#brand-home,[data-tab],[data-jump-tab],[data-note-path],[data-search-query],[data-thought-filter],[data-inv-sub],[data-cockpit-ticker],[data-wiki-filter],[data-toggle-folder],[data-chart-ticker],[data-chart-idx],[data-graph-depth],[data-cal-date],[data-remove-clip-idx],[data-hub-ticker],[data-hub-theme],[data-fm-action],[data-review-done],[data-web-route],[data-missing-note],button"
       );
       if (!target) return;
+
+      if (target.hasAttribute("data-web-route")) {
+        e.preventDefault();
+        if (target.getAttribute("data-web-route") === "daily") {
+          window.JMOS_V19 && window.JMOS_V19.openOrCreateTodayDaily();
+        } else if (window.JMOS_FILES) {
+          window.JMOS_FILES.openNewNoteDialog({ title: target.getAttribute("data-new-title") || "", body: target.getAttribute("data-new-body") || "" });
+        }
+        return;
+      }
+
+      if (target.hasAttribute("data-missing-note")) {
+        e.preventDefault();
+        const name = target.getAttribute("data-missing-note");
+        const choice = await openChoiceDialog({
+          title: "아직 없는 노트",
+          message: `'${name}' 노트가 볼트에 없습니다.`,
+          choices: [
+            ...(state.isPublicReadonly || !window.JMOS_FILES ? [] : [{ id: "create", label: "새 노트 만들기", primary: true }]),
+            { id: "search", label: "비슷한 노트 검색" },
+            { id: "", label: "닫기" },
+          ],
+        });
+        if (choice === "create") window.JMOS_FILES.openNewNoteDialog({ title: name.split("/").pop() });
+        else if (choice === "search") openSearchModal(name.split("/").pop());
+        return;
+      }
 
       if (target.hasAttribute("data-remove-clip-idx")) {
         const idx = parseInt(target.getAttribute("data-remove-clip-idx"), 10);
@@ -2975,7 +3615,11 @@
       }
 
       if (target.hasAttribute("data-tab")) {
+        if (state.editingNote && !(await confirmLeaveEditor())) return;
+        state.editingNote = false;
+        state.editSession = null;
         state.activeTab = target.getAttribute("data-tab");
+        syncTabHash();
         renderAll();
         return;
       }
@@ -3044,27 +3688,20 @@
         const p = target.getAttribute("data-fm-path");
         const n = state.byPath[p];
         if (!n) return;
-        const nextProps = { ...n.props, updated: todayStr() };
+        const patch = { updated: todayStr() };
         if (action === "processing") {
-          nextProps.status = "processing";
+          patch.status = "processing";
         } else if (action === "promote_perm") {
-          nextProps.stage = "영구";
-          nextProps.status = "evergreen";
-          nextProps.reviewed = todayStr();
+          patch.stage = "영구";
+          patch.status = "evergreen";
+          patch.reviewed = todayStr();
         } else if (action === "done") {
-          nextProps.done = true;
-          nextProps.status = "evergreen";
+          patch.done = true;
+          patch.status = "evergreen";
         }
-        const newRaw = serializeFrontmatterJS(nextProps, n.body);
-        const res = await saveNoteToVaultOrQueue(p, newRaw, `chore(triage): ${action} on ${n.name} via TRUTH OS Web`);
+        const res = await patchNoteProps(p, patch, `chore(triage): ${action} on ${n.name} via J·MOS`);
         renderAll();
-        if (res.synced) {
-          showToast(`OK — FRONTMATTER UPDATED (${action})`);
-        } else if (res.error) {
-          showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
-        } else {
-          showToast(`OK — LOCAL FRONTMATTER UPDATED (${action})`);
-        }
+        showToast(describeSaveResult(res, `저장했습니다: ${n.name}`));
         return;
       }
 
@@ -3074,17 +3711,13 @@
         const n = state.byPath[p];
         if (!n) return;
         const nextDate = addDaysStr(todayStr(), cycle);
-        const nextProps = { ...n.props, next_review: nextDate, updated: todayStr(), review_cycle_days: cycle };
-        const newRaw = serializeFrontmatterJS(nextProps, n.body);
-        const res = await saveNoteToVaultOrQueue(p, newRaw, `chore(stocks): review done -> next_review=${nextDate} on ${n.name}`);
+        const res = await patchNoteProps(
+          p,
+          { next_review: nextDate, updated: todayStr(), review_cycle_days: cycle },
+          `chore(stocks): review done -> next_review=${nextDate} on ${n.name}`
+        );
         renderAll();
-        if (res.synced) {
-          showToast(`OK — 다음 점검일 ${nextDate}로 갱신됨`);
-        } else if (res.error) {
-          showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
-        } else {
-          showToast(`OK — 다음 점검일 ${nextDate}로 로컬 갱신됨`);
-        }
+        showToast(describeSaveResult(res, `다음 점검일을 ${nextDate}로 바꿨습니다.`));
         return;
       }
 
@@ -3153,7 +3786,13 @@
         }
       } else if (id === "btn-split-mode-toggle") {
         if (window.SIGMA_V2) {
-          window.SIGMA_V2.state.splitRightMode = window.SIGMA_V2.state.splitRightMode === "edit" ? "preview" : "edit";
+          const sv = window.SIGMA_V2.state;
+          sv.splitRightMode = sv.splitRightMode === "edit" ? "preview" : "edit";
+          const rightPath = sv.splitRightPath || document.getElementById("split-right-select")?.value;
+          if (sv.splitRightMode === "edit" && rightPath && state.token) {
+            sv.splitRightPath = rightPath;
+            await refreshNoteFromGitHub(rightPath).catch(() => {});
+          }
           renderAll();
         }
       } else if (id === "btn-split-insert-ai") {
@@ -3173,30 +3812,35 @@
         });
         if (!titleInput || !titleInput.trim()) return;
         const leftNote = state.byPath[state.currentNotePath];
-        const sourceLabel = leftNote ? `[[${leftNote.name}]]` : "TRUTH OS 좌우 분할 비교";
+        const sourceLabel = leftNote ? `[[${leftNote.name}]]` : "J·MOS 좌우 분할 비교";
         const payload = buildNewNotePayload("thought_temp", titleInput.trim(), `참조 원문: ${sourceLabel}\n\n`, {
           date: todayStr(),
           source: sourceLabel,
         });
-        upsertNoteInMemory(payload.path, payload.content);
-        if (window.SIGMA_V2) {
-          window.SIGMA_V2.state.splitRightPath = payload.path;
+        const created = await createNote(payload.path, payload.content, `feat(thoughts): create ${payload.path} via J·MOS`);
+        if (window.SIGMA_V2 && (created.synced || created.queued)) {
+          window.SIGMA_V2.state.splitRightPath = created.path;
           window.SIGMA_V2.state.splitRightMode = "edit";
         }
         renderAll();
-        showToast(`CREATED IN RIGHT PANE: ${payload.path}`);
+        showToast(describeSaveResult(created, `오른쪽 창에 만들었습니다: ${created.path}`));
       } else if (id === "btn-split-save") {
         const ta = document.getElementById("split-right-textarea");
         const sel = document.getElementById("split-right-select");
         const targetPath = (window.SIGMA_V2 && window.SIGMA_V2.state.splitRightPath) || (sel && sel.value);
         if (!ta || !targetPath) return;
         const newRaw = ta.value;
-        if (state.token) showToast(`COMMITTING ${targetPath}...`);
-        const res = await saveNoteToVaultOrQueue(targetPath, newRaw, `docs(vault): update ${targetPath} via TRUTH OS Split Pane`);
+        const splitNote = state.byPath[targetPath];
+        if (splitNote && splitNote.top_folder === "Clippings") {
+          showToast("Clippings 원본은 수정하지 않고 보존합니다.");
+          return;
+        }
+        if (state.token) showToast(`저장하는 중: ${targetPath}`);
+        const res = await saveNoteToVaultOrQueue(targetPath, newRaw, `docs(vault): update ${targetPath} via J·MOS split pane`, {
+          baseSha: ta.getAttribute("data-base-sha") || "",
+        });
         renderAll();
-        if (res.synced) showToast(`OK — SAVED: ${targetPath}`);
-        else if (res.error) showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
-        else showToast(`OK — 로컬 대기열에 저장됨: ${targetPath}`);
+        showToast(describeSaveResult(res, `저장했습니다: ${targetPath}`));
       } else if (id === "btn-cal-prev" || id === "btn-cal-next") {
         if (window.SIGMA_V2) {
           const [yStr, mStr] = window.SIGMA_V2.state.calMonth.split("-");
@@ -3218,8 +3862,6 @@
       } else if (id === "btn-save-daily-habit") {
         if (!window.SIGMA_V2) return;
         const dStr = window.SIGMA_V2.state.calSelectedDate || todayStr();
-        const relPath = `1. Daily Note/${dStr}.md`;
-        const existing = state.byPath[relPath];
         const hEx = Boolean(document.getElementById("cal-habit-ex")?.checked);
         const hFast = Boolean(document.getElementById("cal-habit-fast")?.checked);
         const hStudy = Boolean(document.getElementById("cal-habit-study")?.checked);
@@ -3229,41 +3871,20 @@
         const missVal = (document.getElementById("cal-miss")?.value || "").trim();
         const tomorrowVal = (document.getElementById("cal-tomorrow")?.value || "").trim();
 
-        const props = existing
-          ? { ...existing.props }
-          : {
-              entity: "저널",
-              journal: "데일리",
-              date: dStr,
-              tags: ["daily"],
-              one_thing: "",
-              win: "",
-              miss: "",
-              tomorrow: "",
-              energy: null,
-              habit_운동: false,
-              habit_저녁금식: false,
-              habit_공부: false,
-            };
-        props["habit_운동"] = hEx;
-        props["habit_저녁금식"] = hFast;
-        props["habit_공부"] = hStudy;
-        props.energy = energyRaw ? parseInt(energyRaw, 10) : null;
-        props.one_thing = oneThing;
-        props.win = winVal;
-        props.miss = missVal;
-        props.tomorrow = tomorrowVal;
-
-        const body = existing
-          ? existing.body
-          : `## 오늘 할 일\n![[context.base#이날 할 일]]\n\n## 메모\n\n\n## 오늘 배운 것\n\n\n## 회고\n`;
-        const newRaw = serializeFrontmatterJS(props, body);
-        if (state.token) showToast(`COMMITTING DAILY NOTE (${dStr})...`);
-        const res = await saveNoteToVaultOrQueue(relPath, newRaw, `docs(daily): update habits & review for ${dStr} via TRUTH OS Web`);
+        const fields = {
+          habit_운동: hEx,
+          habit_저녁금식: hFast,
+          habit_공부: hStudy,
+          energy: energyRaw ? parseInt(energyRaw, 10) : "",
+          one_thing: oneThing,
+          win: winVal,
+          miss: missVal,
+          tomorrow: tomorrowVal,
+        };
+        if (state.token) showToast(`데일리 노트 저장하는 중 (${dStr})`);
+        const res = await saveDailyFields(dStr, fields);
         renderAll();
-        if (res.synced) showToast(`OK — DAILY NOTE SAVED (${dStr})`);
-        else if (res.error) showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
-        else showToast(`OK — 로컬 대기열에 저장됨 (${dStr})`);
+        showToast(describeSaveResult(res, `데일리 노트를 저장했습니다 (${dStr})`));
       } else if (id === "btn-quick-save") {
         const bodyEl = document.getElementById("quick-body");
         const body = (bodyEl?.value || "").trim();
@@ -3273,8 +3894,8 @@
         }
         try {
           const title = deriveMemoTitle(body);
-          await saveNewInboxNote("inbox", title, body);
-          if (document.getElementById("quick-body")) document.getElementById("quick-body").value = "";
+          const res = await saveNewInboxNote("inbox", title, body);
+          if ((res.synced || res.queued) && document.getElementById("quick-body")) document.getElementById("quick-body").value = "";
         } catch (err) {
           showToast(err.message);
         }
@@ -3285,9 +3906,8 @@
         syncSelectedClippingsUI();
       } else if (id === "btn-dispatch-workflows") {
         const workflows = [
-          { file: "sigma-gdrive-sync.yml", inputs: { mode: "bidirectional" } },
-          { file: "sigma-equity-desk.yml", inputs: {} },
-          { file: "sigma-inbox-sync.yml", inputs: { apply: true } },
+          { file: "jmos-web-index.yml", inputs: {} },
+          { file: "jmos-equity-desk.yml", inputs: {} },
           { file: "sigma-macro-sync.yml", inputs: {} },
           { file: "sigma-ir-sync.yml", inputs: {} },
           { file: "sigma-sec-wiki.yml", inputs: {} },
@@ -3326,40 +3946,45 @@
         }
         try {
           target.disabled = true;
-          const count = files.length;
-          for (const file of files) {
-            const buf = await file.arrayBuffer();
-            const rawBytes = new Uint8Array(buf);
-            const text = new TextDecoder().decode(rawBytes);
-            const relPath = `Clippings/${file.name}`;
-            upsertNoteInMemory(relPath, text);
-            if (state.token) {
-              await ghPutFileBase64(relPath, bytesToB64(rawBytes), `feat(clippings): upload ${file.name} via TRUTH OS Web`);
-            }
-          }
-          state.selectedClippingFiles = [];
+          const { saved, failed } = await saveClippingFiles(files);
+          // 실패한 파일은 선택 상태로 남겨 다시 시도할 수 있게 한다
+          state.selectedClippingFiles = files.filter((f) => failed.some((x) => x.name === f.name));
           if (input) input.value = "";
           renderAll();
-          showToast(`OK — UPLOADED ${count} CLIPPING(S)`);
+          showToast(
+            failed.length
+              ? `${saved.length}건 저장, ${failed.length}건 실패: ${failed.map((x) => `${x.name} (${x.reason})`).join(", ")}`
+              : `클리핑 ${saved.length}건을 저장했습니다.`
+          );
         } catch (err) {
           showToast(err.message);
         } finally {
           target.disabled = false;
         }
       } else if (id === "btn-toggle-edit") {
-        if (!state.editingNote && state.safeWriteMode) {
+        if (state.editingNote) {
+          if (!(await confirmLeaveEditor())) return;
+          state.editingNote = false;
+          state.editSession = null;
+          renderAll();
+          return;
+        }
+        if (state.safeWriteMode) {
           const ok = await openConfirmDialog({
             title: "Safe Write 모드 확인",
-            message: "집 PC Obsidian(Google Drive)과의 동시 편집 충돌을 줄이기 위해 웹 전체 편집은 권장하지 않습니다.\n이 노트의 전체 편집 모드를 열까요?",
-            confirmText: "편집 열기",
+            message: "웹 다중 기기(모바일/PC) 동시 편집 충돌을 막기 위해, 최신본을 받은 뒤 편집기를 엽니다.\n다른 기기에서 이 노트를 열어 두었다면 먼저 저장하세요. 전체 편집을 시작할까요?",
+            confirmText: "최신본으로 편집",
             cancelText: "취소",
           });
           if (!ok) return;
         }
-        state.editingNote = !state.editingNote;
+        target.disabled = true;
+        await startEditing(state.currentNotePath);
         renderAll();
       } else if (id === "btn-cancel-edit") {
+        if (!(await confirmLeaveEditor())) return;
         state.editingNote = false;
+        state.editSession = null;
         renderAll();
       } else if (id === "btn-insert-perm-template") {
         const ta = document.getElementById("note-editor-textarea");
@@ -3374,9 +3999,11 @@
         const ta = document.getElementById("note-editor-textarea");
         if (!ta) return;
         const newRaw = ta.value;
+        const session = state.editSession && state.editSession.path === state.currentNotePath ? state.editSession : null;
         const prevNote = state.byPath[state.currentNotePath];
-        if (prevNote && prevNote.body.includes("## 원래 메모")) {
-          const prevOrig = prevNote.body.split("## 원래 메모")[1] || "";
+        const prevBody = session ? session.raw : prevNote ? prevNote.body : "";
+        if (prevBody.includes("## 원래 메모")) {
+          const prevOrig = prevBody.split("## 원래 메모")[1] || "";
           const nextOrig = newRaw.includes("## 원래 메모") ? (newRaw.split("## 원래 메모")[1] || "") : null;
           if (nextOrig === null || nextOrig.trim() !== prevOrig.trim()) {
             const proceed = await openConfirmDialog({
@@ -3389,19 +4016,29 @@
             if (!proceed) return;
           }
         }
+        target.disabled = true;
+        if (state.token) showToast("볼트에 저장하는 중...");
+        const res = await saveNoteToVaultOrQueue(state.currentNotePath, newRaw, `docs(vault): update ${state.currentNotePath} via J·MOS`, {
+          baseSha: session ? session.baseSha : "",
+          isFullText: Boolean(session),
+        });
+        if (!res.synced && !res.queued) {
+          // 어디에도 보관되지 않았으므로 편집기를 닫지 않는다
+          target.disabled = false;
+          showToast(describeSaveResult(res, ""));
+          return;
+        }
         state.editingNote = false;
-        if (state.token) showToast("COMMITTING TO VAULT...");
-        const res = await saveNoteToVaultOrQueue(state.currentNotePath, newRaw, `docs(vault): update ${state.currentNotePath} via TRUTH OS Web`);
+        state.editSession = null;
         renderAll();
-        if (res.synced) showToast("OK — SAVED TO VAULT");
-        else if (res.error) showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
-        else showToast("OK — 로컬 대기열에 저장됨");
+        showToast(describeSaveResult(res, "볼트에 저장했습니다."));
       } else if (id === "btn-load-full-clipping") {
         const note = state.byPath[state.currentNotePath];
         try {
-          showToast("LOADING FULL TRANSCRIPT...");
-          await ensureFullNoteBody(note);
+          showToast("전체 본문을 불러오는 중...");
+          const ok = await ensureFullNoteBody(note);
           renderAll();
+          if (!ok) showToast("전체 본문은 비공개 볼트를 연결(🔒)하면 볼 수 있습니다.");
         } catch (err) {
           showToast(err.message);
         }
@@ -3507,6 +4144,7 @@
         localStorage.removeItem(STORAGE_KEYS.tokenPlain);
         localStorage.removeItem(STORAGE_KEYS.tokenEnc);
         localStorage.removeItem(STORAGE_KEYS.repo);
+        localStorage.removeItem(RECENT_WRITES_KEY);
         document.getElementById("auth-modal")?.classList.remove("open");
         const modalBody = document.getElementById("auth-modal-body");
         if (modalBody) modalBody.innerHTML = "";
@@ -3529,6 +4167,11 @@
         if (window.SIGMA_V2) {
           window.SIGMA_V2.state.splitRightPath = e.target.value;
           renderAll();
+          const picked = state.byPath[e.target.value];
+          if (picked && state.token) {
+            await refreshNoteFromGitHub(picked.path).catch(() => {});
+            renderAll();
+          }
         }
         return;
       }
@@ -3536,13 +4179,10 @@
         const path = e.target.getAttribute("data-path");
         const note = state.byPath[path];
         if (!note) return;
-        note.props.done = e.target.checked;
-        const newRaw = serializeFrontmatterJS(note.props, note.body);
-        const res = await saveNoteToVaultOrQueue(path, newRaw, `feat(tasks): toggle done=${note.props.done} on ${note.name}`);
+        const done = e.target.checked;
+        const res = await patchNoteProps(path, { done }, `feat(tasks): toggle done=${done} on ${note.name}`);
         renderAll();
-        if (res.synced) showToast(`OK — TASK UPDATED: ${note.name}`);
-        else if (res.error) showToast(`로컬 대기열에 저장됨: ${res.error.message}`);
-        else showToast(`OK — TASK UPDATED (LOCAL QUEUE): ${note.name}`);
+        showToast(describeSaveResult(res, done ? `완료했습니다: ${note.name}` : `다시 열었습니다: ${note.name}`));
       }
     });
 
@@ -3582,6 +4222,7 @@
   window.__JMOS_VAULT__ = {
     getState: () => state,
     renderAll,
+    refreshView,
     showToast,
     esc,
     todayStr,
@@ -3589,7 +4230,33 @@
     openAuthModal,
     openConfirmDialog,
     openPromptDialog,
+    openChoiceDialog,
     saveNoteToVaultOrQueue,
+    createNote,
+    patchNoteProps,
+    patchFrontmatterRaw,
+    loadNoteForEdit,
+    refreshNoteFromGitHub,
+    saveDailyFields,
+    buildDailyNote,
+    saveClippingFiles,
+    describeSaveResult,
+    uniqueNotePath,
+    cleanNoteTitle,
+    deriveMemoTitle,
+    removeNoteFromMemory,
+    resolveNoteLink,
+    editorRawFor,
+    syncTabHash,
+    startEditing,
+    confirmLeaveEditor,
+    readSyncQueueLS,
+    isImagePath,
+    daysBetween,
+    addDaysStr,
+    openSearchModal,
+    ghFetch,
+    ghAtomicCommit,
     ghGetFileRaw,
     ghPutFile,
     ghPutFileBase64,
@@ -3608,6 +4275,7 @@
     renderInvestingView,
     renderConflictBanner,
     evaluateBaseEmbed,
+    renderBaseTable,
     renderAuthorBadge,
     formatPropVal,
     noteLinkHTML,
@@ -3658,7 +4326,11 @@
         state.activeTab = "invest";
         state.investSubtab = "alpha";
         window.__JMOS_INIT_TICKER__ = decodeURIComponent(rawHash.slice(6)).toUpperCase();
-      } else if (["invest", "macro", "alpha", "triage", "thoughts", "explorer", "investing"].includes(rawHash)) {
+      } else if (rawHash.startsWith("note/")) {
+        const p = decodeURIComponent(rawHash.slice(5));
+        state.activeTab = "explorer";
+        state.pendingNotePath = p;
+      } else if (["invest", "macro", "alpha", "triage", "inbox", "thoughts", "explorer", "investing"].includes(rawHash)) {
         normalizeTabRoute(rawHash);
       }
     } catch (_) {}
@@ -3666,10 +4338,23 @@
     bindEvents();
     if (window.SIGMA_V2 && typeof window.SIGMA_V2.loadExternalEarningsSeries === "function") {
       window.SIGMA_V2.loadExternalEarningsSeries().then((loaded) => {
-        if (loaded) renderAll();
+        if (loaded) refreshView();
       });
     }
+    window.addEventListener("beforeunload", (e) => {
+      const text = currentEditorText();
+      if (state.editingNote && state.editSession && text !== null && text !== state.editSession.raw) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
     loadVaultData().finally(() => {
+      if (state.pendingNotePath) {
+        const p = state.pendingNotePath;
+        state.pendingNotePath = "";
+        if (state.byPath[p]) openNote(p, false);
+        else if (state.mode !== "locked") showToast(`노트를 찾지 못했습니다: ${p}`);
+      }
       window.dispatchEvent(new CustomEvent("jmos:vault-loaded"));
     });
   }

@@ -424,7 +424,7 @@
     container.innerHTML = `
       ${st.isPublicReadonly ? `
         <div class="jmos-vault-ribbon">
-          <span>📖 <strong>전체 볼트 공개 동기화 열람 중</strong> (${notes.length}건 로드됨${syncQueueLen ? ` · 로컬 대기 ${syncQueueLen}건` : ''}) — 빠른 체크·분류는 로컬 즉시 반영되며 GitHub 볼트 커밋은 <strong>AUTH 🔒 연결</strong> 시 동기화됩니다.</span>
+          <span>📖 <strong>읽기 전용 열람 중</strong> (노트 ${notes.length}건${syncQueueLen ? ` · 이 기기에 보관 중 ${syncQueueLen}건` : ''}) — 기록은 이 기기에 보관되고 <strong>🔒 볼트를 연결</strong>하면 저장됩니다.</span>
           <div style="display:flex;gap:6px;align-items:center;">
             ${syncQueueLen ? `<button type="button" class="ob-btn ob-btn--xs ob-btn--primary" onclick="window.JMOS && window.JMOS.flushSyncQueue()">로컬 ${syncQueueLen}건 커밋</button>` : ''}
             <button type="button" class="ob-btn ob-btn--xs" onclick="window.__JMOS_VAULT__.openAuthModal()">AUTH 🔒 연결</button>
@@ -459,7 +459,7 @@
             <div class="jmos-home-focus-box">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
                 <span class="jmos-kicker">🎯 오늘의 ONE THING · 3대 핵심 습관</span>
-                <span class="ob-mono" style="font-size:10.5px;color:var(--ink-3);">${todayDailyExact ? '오늘 데일리 연동됨' : '체크 시 오늘 노트 자동생성'}</span>
+                <span class="ob-mono" style="font-size:10.5px;color:var(--ink-3);">${todayDailyExact ? '오늘 데일리 연동됨' : '저장하면 오늘 노트를 만듭니다'}</span>
               </div>
               <div style="display:flex;gap:6px;margin-bottom:9px;">
                 <input id="jmos-one-thing-input" class="input" style="font-size:12.5px;padding:7px 10px;" value="${esc(oneThingVal)}" placeholder="오늘 반드시 끝낼 단 한 가지 (Enter로 저장)..." />
@@ -487,27 +487,27 @@
       <section class="ob-card ob-card--elevated" style="margin-bottom:14px;">
         <div class="ob-card__head">
           <div>
-            <div class="jmos-kicker">ONE-BOX AI INBOX · 메모 · 링크 · 파일 던져두면 AI가 자동 분류</div>
+            <div class="jmos-kicker">빠른 기록 · 낱말을 보고 종류를 정해 저장</div>
             <div style="font-size:14.5px;font-weight:800;">⚡ 초간단 빠른 수집함</div>
           </div>
-          <button type="button" class="ob-btn ob-btn--xs" id="btn-dispatch-workflows" title="볼트 GitHub Actions 워크플로우 일괄 실행">워크플로우 디스패치 ↗</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="ob-btn ob-btn--xs ob-btn--primary" data-tab="inbox">수집함 열기 →</button><button type="button" class="ob-btn ob-btn--xs" id="btn-dispatch-workflows" title="볼트 색인과 공시·시세 수집 작업을 지금 실행">자동 수집 실행 ↗</button></div>
         </div>
         <div class="ob-card__body">
           <textarea id="jmos-home-smart-text" class="textarea" style="min-height:84px;font-size:13px;" placeholder="떠오른 생각, 오늘 할 일, SaveTicker 매크로, Seeking Alpha 글·URL 무엇이든 한 줄로 적고 저장하세요 (Ctrl+Enter)"></textarea>
           <div id="jmos-home-dropzone" class="jmos-dropzone" style="margin-top:8px;padding:8px 11px;">
             <input type="file" id="jmos-home-file-input" accept=".md,.txt,.png,.jpg,.jpeg,.webp,text/markdown,text/plain,image/*" multiple style="display:none;" />
             <label for="jmos-home-file-input" class="ob-btn ob-btn--xs" style="cursor:pointer;">📎 파일 첨부 (.md · .txt · 이미지)</label>
-            <span style="font-size:11.5px;color:var(--ink-3);">드래그앤드롭 가능 · 저장 시 AI가 매크로/종목/생각/할일로 자동 분류</span>
+            <span style="font-size:11.5px;color:var(--ink-3);">끌어다 놓을 수 있습니다. 사진은 볼트를 연결한 뒤 저장됩니다.</span>
           </div>
           <div id="jmos-home-file-chips" class="jmos-file-chips"></div>
           <div id="jmos-home-ai-preview" class="jmos-ai-preview" style="margin-top:8px;">
-            <span style="color:var(--ink-3);font-size:11.5px;">🤖 내용을 적거나 파일을 넣으면 AI 자동 분류 결과가 실시간 표시됩니다.</span>
+            <span style="color:var(--ink-3);font-size:11.5px;">내용을 적으면 저장될 종류와 폴더가 여기에 표시됩니다.</span>
           </div>
           <details class="jmos-smart-override" style="margin-top:8px;" ${(V19.homeOverride && (V19.homeOverride.category || V19.homeOverride.ticker || V19.homeOverride.stance)) ? 'open' : ''}>
             <summary>⚙ 분류 직접 수정 (평소엔 건드릴 필요 없음)</summary>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-top:8px;">
               <select id="jmos-home-ov-cat" class="input" style="font-size:12px;" onchange="window.JMOS_V19.updateHomeOverride()">
-                <option value="">🤖 AI 자동 선택</option>
+                <option value="">자동 선택</option>
                 <option value="macro" ${V19.homeOverride?.category === 'macro' ? 'selected' : ''}>🌐 매크로 뉴스</option>
                 <option value="sa" ${V19.homeOverride?.category === 'sa' ? 'selected' : ''}>📑 종목·SA 클리핑</option>
                 <option value="thought" ${V19.homeOverride?.category === 'thought' ? 'selected' : ''}>💡 생각 노트</option>
@@ -524,7 +524,7 @@
             </div>
           </details>
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap;">
-            <button type="button" class="ob-btn ob-btn--primary ob-btn--sm" onclick="window.JMOS_V19.submitHomeSmartInbox()">✨ 저장 + AI 자동 분류 →</button>
+            <button type="button" class="ob-btn ob-btn--primary ob-btn--sm" onclick="window.JMOS_V19.submitHomeSmartInbox()">저장</button>
           </div>
         </div>
       </section>
@@ -538,7 +538,7 @@
               <div class="jmos-kicker">분류하기.md · 원문 보존 1클릭 10초 분류</div>
               <div style="font-size:14.5px;font-weight:800;">📥 수집함 퀵 분류 (${inboxPending.length})</div>
             </div>
-            <button type="button" class="ob-btn ob-btn--xs" data-note-path="8. System/분류하기.md">분류 가이드</button>
+            <button type="button" class="ob-btn ob-btn--xs" onclick="window.JMOS_INBOX.openInbox({ list: 'pending' })">수집함에서 상담 →</button>
           </div>
           <div class="ob-card__body" style="display:flex;flex-direction:column;gap:9px;">
             ${inboxPending.length ? inboxPending.slice(0, 6).map((n) => `
@@ -654,14 +654,13 @@
                     <div style="font-size:11.5px;color:var(--ink-3);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(n.props.summary || (n.body || '').replace(/^#+\s.*$/gm, '').trim().slice(0, 90))}</div>
                   </div>
                   <div style="display:flex;gap:5px;flex-shrink:0;">
-                    <button type="button" class="ob-btn ob-btn--xs ob-btn--primary" data-fm-action="promote_perm" data-fm-path="${esc(n.path)}" title="영구 생각 노트로 승격">✦ 영구승격</button>
+                    <button type="button" class="ob-btn ob-btn--xs ob-btn--primary" onclick="window.JMOS_V19.openThoughtStudio('${escJs(n.path)}')" title="원문을 두고 주장·근거를 정리해 영구 생각으로 바꾸기">다듬기</button>
                     <button type="button" class="ob-btn ob-btn--xs" data-note-path="${esc(n.path)}">열기</button>
                   </div>
                 </div>
               `).join('') : '<div class="muted" style="font-size:12px;">다듬을 임시 생각이 모두 정리되었습니다!</div>'}
             </div>
           </div>
-          ${v.evaluateBaseEmbed ? v.evaluateBaseEmbed('inbox.base#수집함') : ''}
           ${v.evaluateBaseEmbed ? v.evaluateBaseEmbed('inbox.base#ingest 대기') : ''}
         </div>
       </div>
@@ -712,122 +711,56 @@
     }
   }
 
-  function buildDailyDefaultRecord(dt) {
-    return {
-      props: {
-        entity: '저널',
-        journal: '데일리',
-        date: dt,
-        tags: ['daily'],
-        one_thing: '',
-        win: '',
-        miss: '',
-        tomorrow: '',
-        energy: '',
-        habit_운동: false,
-        habit_저녁금식: false,
-        habit_공부: false,
-      },
-      body: `## 오늘 할 일\n![[context.base#이날 할 일]]\n\n## 메모\n\n\n## 오늘 배운 것\n\n\n## 회고\n`,
-    };
-  }
-
   async function saveTodayOneThing() {
     const v = V();
-    const intr = I();
-    if (!v || !intr) return;
+    if (!v) return;
     const val = (document.getElementById('jmos-one-thing-input')?.value || '').trim();
-    const dt = intr.todayStr();
-    const relPath = `1. Daily Note/${dt}.md`;
-    const existing = v.getState().byPath[relPath];
-    const base = existing ? { props: { ...(existing.props || {}) }, body: existing.body || '' } : buildDailyDefaultRecord(dt);
-    base.props.one_thing = val;
-    const md = v.serializeFrontmatterJS(base.props, base.body);
-    await intr.commitNoteToVaultOrQueue(relPath, md, `docs(daily): update one_thing for ${dt}`);
-    toast(val ? `🎯 오늘의 One Thing 저장됨: ${val.slice(0, 28)}` : '오늘의 One Thing이 비워졌습니다.');
+    const res = await v.saveDailyFields(v.todayStr(), { one_thing: val });
+    toast(v.describeSaveResult(res, val ? `오늘의 1순위를 저장했습니다: ${val.slice(0, 28)}` : '오늘의 1순위를 비웠습니다.'));
     v.renderAll();
   }
 
   async function toggleTodayHabit(habitKey) {
     const v = V();
-    const intr = I();
-    if (!v || !intr) return;
-    const dt = intr.todayStr();
-    const relPath = `1. Daily Note/${dt}.md`;
-    const existing = v.getState().byPath[relPath];
-    const base = existing ? { props: { ...(existing.props || {}) }, body: existing.body || '' } : buildDailyDefaultRecord(dt);
-    const nextVal = !(base.props[habitKey] === true);
-    base.props[habitKey] = nextVal;
-    const md = v.serializeFrontmatterJS(base.props, base.body);
-    await intr.commitNoteToVaultOrQueue(relPath, md, `docs(daily): toggle ${habitKey}=${nextVal} for ${dt}`);
+    if (!v) return;
+    const dt = v.todayStr();
+    const note = v.getState().byPath[`1. Daily Note/${dt}.md`];
+    const nextVal = !(note && note.props[habitKey] === true);
+    const res = await v.saveDailyFields(dt, { [habitKey]: nextVal });
     const label = habitKey.replace(/^habit_/, '');
-    toast(nextVal ? `✓ 오늘 습관 완료: ${label}` : `○ 습관 체크 해제: ${label}`);
+    toast(v.describeSaveResult(res, nextVal ? `습관 완료: ${label}` : `습관 체크 해제: ${label}`));
     v.renderAll();
   }
 
+  // 한 번 눌러 분류한다. 폴더 이동과 속성은 수집함의 상담 확정과 같은 규칙을 쓴다.
   async function quickClassifyInbox(relPath, mode) {
     const v = V();
-    const intr = I();
-    if (!v || !intr) return;
-    const note = v.getState().byPath[relPath];
-    if (!note) return;
-    const dt = intr.todayStr();
-    const nextProps = { ...(note.props || {}), updated: dt };
-    let lbl = '';
-    if (mode === 'thought') {
-      nextProps.entity = '자료';
-      nextProps.kind = '생각';
-      nextProps.stage = '임시';
-      nextProps.status = 'processing';
-      lbl = '💡 임시 생각';
-    } else if (mode === 'ref') {
-      nextProps.entity = '자료';
-      nextProps.kind = '참고';
-      nextProps.status = 'processing';
-      lbl = '📌 참고 노트';
-    } else if (mode === 'pain') {
-      nextProps.entity = '자료';
-      nextProps.kind = '불편';
-      nextProps.status = 'processing';
-      lbl = '⚡ 불편 노트';
-    } else if (mode === 'task') {
-      nextProps.entity = '할일';
-      nextProps.type = nextProps.type || '일반';
-      nextProps.do_date = nextProps.do_date || dt;
-      nextProps.done = false;
-      nextProps.status = 'processing';
-      lbl = '☑ 오늘 할 일';
-    } else if (mode === 'done2m') {
-      nextProps.done = true;
-      nextProps.status = 'evergreen';
-      nextProps.quick_done_2min = true;
-      lbl = '✓ 바로완료(2분 규칙)';
+    const inbox = window.JMOS_INBOX;
+    if (!v || !inbox || !v.getState().byPath[relPath]) return;
+    const decision = {
+      thought: { kind: '생각' },
+      ref: { kind: '참고' },
+      pain: { kind: '불편' },
+      task: { kind: '할일', ...inbox.parseWhen(v.getState().byPath[relPath].name) },
+      done2m: { kind: '할일', taskType: '쉬운', done: true },
+    }[mode];
+    if (!decision) return;
+    try {
+      const res = await inbox.applyDecision(relPath, decision);
+      toast(v.describeSaveResult(res, `${decision.kind}(으)로 분류했습니다: ${res.path}`));
+    } catch (err) {
+      toast(err.message);
     }
-    const md = v.serializeFrontmatterJS(nextProps, note.body || '');
-    await intr.commitNoteToVaultOrQueue(relPath, md, `feat(triage): classify ${note.name} -> ${mode}`);
-    toast(`✓ 분류 완료 [${lbl}]: ${note.name}`);
     v.renderAll();
   }
 
   async function quickTaskAction(relPath, mode) {
     const v = V();
-    const intr = I();
-    if (!v || !intr) return;
-    const note = v.getState().byPath[relPath];
+    const note = v && v.getState().byPath[relPath];
     if (!note) return;
-    const dt = intr.todayStr();
-    const nextProps = { ...(note.props || {}), updated: dt };
-    if (mode === 'today') {
-      nextProps.do_date = dt;
-      if (!nextProps.type) nextProps.type = '일반';
-      toast(`📅 오늘 할 일로 배정됨: ${note.name}`);
-    } else if (mode === 'done') {
-      nextProps.done = true;
-      nextProps.status = 'evergreen';
-      toast(`✓ 할 일 완료 처리: ${note.name}`);
-    }
-    const md = v.serializeFrontmatterJS(nextProps, note.body || '');
-    await intr.commitNoteToVaultOrQueue(relPath, md, `feat(tasks): ${mode} ${note.name}`);
+    const patch = mode === 'today' ? { do_date: v.todayStr(), ...(note.props.type ? {} : { type: '일반' }) } : { done: true };
+    const res = await v.patchNoteProps(relPath, patch, `feat(tasks): ${mode} ${note.name}`);
+    toast(v.describeSaveResult(res, mode === 'today' ? `오늘 할 일로 옮겼습니다: ${note.name}` : `완료했습니다: ${note.name}`));
     v.renderAll();
   }
 
@@ -883,15 +816,15 @@
       const labels = { macro: '🌐 매크로 뉴스', sa: '📑 종목·SA 클리핑', thought: '💡 생각 노트', ref: '📌 참고·웹클립', task: '☑ 할일·일정' };
       box.innerHTML = ovCat
         ? `<span style="color:var(--ink-2);font-size:11.5px;">⚙ 직접 선택됨: <strong>${labels[ovCat] || ovCat}</strong> (내용을 적으면 이 분류로 저장됩니다)</span>`
-        : `<span style="color:var(--ink-3);font-size:11.5px;">🤖 내용을 적거나 파일을 넣으면 AI 자동 분류 결과가 실시간 표시됩니다.</span>`;
+        : `<span style="color:var(--ink-3);font-size:11.5px;">내용을 적으면 저장될 종류와 폴더가 여기에 표시됩니다.</span>`;
       return;
     }
     const labels = { macro: '🌐 매크로 뉴스', sa: '📑 종목·SA 클리핑', thought: '💡 생각 노트', ref: '📌 참고·웹클립', task: '☑ 할일·일정' };
     const isManual = Boolean(V19.homeOverride && V19.homeOverride.category);
     box.innerHTML = `
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <span class="ob-badge ob-badge--ai">${isManual ? '⚙ 직접 분류' : '🤖 AI 자동분류'}</span>
-        <strong style="font-size:12.5px;">${labels[info.category] || '💡 생각 노트'}</strong>
+        <span class="ob-badge ob-badge--ai">${isManual ? '직접 분류' : '자동 분류'}</span>
+        <strong style="font-size:12.5px;">${info.recordKind ? esc(info.recordKind) : labels[info.category] || '메모'}</strong>
         ${info.ticker ? `<span class="ob-badge ob-mono">${esc(info.ticker)}</span>` : ''}
         ${info.target ? `<span class="ob-badge ob-mono">목표 ${esc(info.target)}</span>` : ''}
         <span class="ob-mono" style="font-size:10.5px;color:var(--ink-3);">→ ${esc(info.folder)}</span>
@@ -906,11 +839,24 @@
     const rawText = document.getElementById('jmos-home-smart-text')?.value || '';
     const files = [...V19.homeFiles];
     const override = getHomeOverrideValues();
-    const res = await v18.executeSmartCapture({ rawText, files, override, dispatchWorkflow: false });
-    if (res.empty) {
-      toast('메모를 입력하거나 파일을 첨부해 주세요.');
+    if (V19.homeSaving) return;
+    V19.homeSaving = true;
+    let res;
+    try {
+      res = await v18.executeSmartCapture({ rawText, files, override });
+    } catch (err) {
+      res = { ok: false, message: err.message };
+    } finally {
+      V19.homeSaving = false;
+    }
+    if (!res.ok) {
+      // 저장하지 못한 입력은 그대로 둔다. 이미 보관된 첨부만 목록에서 뺀다.
+      V19.homeFiles = V19.homeFiles.filter((f) => !(res.savedFiles || []).includes(f));
+      addHomeFiles([]);
+      toast(res.empty ? '메모를 입력하거나 파일을 첨부해 주세요.' : res.message);
       return;
     }
+    toast(res.message || v.describeSaveResult(res.res, `저장했습니다: ${(res.res && res.res.path) || ''}`));
     V19.homeFiles = [];
     V19.homeOverride = { category: '', ticker: '', stance: '' };
     v.renderAll();
@@ -918,50 +864,26 @@
 
   async function addQuickTodayTask() {
     const v = V();
-    const intr = I();
     const inp = document.getElementById('jmos-quick-task-input');
-    const title = (inp?.value || '').trim();
-    if (!v || !intr || !title) { toast('할 일을 입력해 주세요.'); return; }
-    const dt = intr.todayStr();
-    const relPath = `5. Tasks/${intr.sanitizeFilename(title)}.md`;
-    const md = v.serializeFrontmatterJS({
-      entity: '할일',
-      type: '일반',
-      do_date: dt,
-      done: false,
-      captured: dt,
-      publish: false,
-    }, `## 메모\n- [ ] ${title}\n`);
-    await intr.commitNoteToVaultOrQueue(relPath, md, `feat(tasks): add today task ${title}`);
+    const text = (inp?.value || '').trim();
+    if (!v || !window.JMOS_INBOX || !text) { toast('할 일을 입력해 주세요.'); return; }
+    const when = window.JMOS_INBOX.parseWhen(text);
+    const res = await window.JMOS_INBOX.saveRecord({ kind: '할일', text, date: when.date || v.todayStr(), time: when.time });
+    toast(v.describeSaveResult(res, `할 일을 추가했습니다: ${res.path}`));
+    if (!res.synced && !res.queued) return;
     if (inp) inp.value = '';
     v.renderAll();
   }
 
   async function openOrCreateTodayDaily() {
     const v = V();
-    const intr = I();
-    if (!v || !intr) return;
-    const dt = intr.todayStr();
+    if (!v) return;
+    const dt = v.todayStr();
     const relPath = `1. Daily Note/${dt}.md`;
-    if (v.getState().byPath[relPath]) {
-      v.openNote(relPath);
-      return;
+    if (!v.getState().byPath[relPath]) {
+      const res = await v.saveDailyFields(dt, {});
+      if (!res.synced && !res.queued) { toast(v.describeSaveResult(res, '')); return; }
     }
-    const md = v.serializeFrontmatterJS({
-      entity: '저널',
-      journal: '데일리',
-      date: dt,
-      tags: ['daily'],
-      one_thing: '',
-      win: '',
-      miss: '',
-      tomorrow: '',
-      energy: null,
-      habit_운동: false,
-      habit_저녁금식: false,
-      habit_공부: false,
-    }, `## 오늘 할 일\n![[context.base#이날 할 일]]\n\n## 메모\n\n\n## 오늘 배운 것\n\n\n## 회고\n`);
-    await intr.commitNoteToVaultOrQueue(relPath, md, `docs(daily): create ${dt} via J·MOS`);
     v.openNote(relPath);
   }
 
@@ -1407,61 +1329,75 @@
     toast('🤖 원래 메모를 보존한 채 4대 확장 초안 틀을 채웠습니다.');
   }
 
+  // 스튜디오가 다루는 구역 외의 `##` 구역(사용자가 직접 추가한 것)은 그대로 이어 붙인다
+  function extraSections(body) {
+    const known = /^(주장|근거|반대|반론|이어지는|후속|원래 메모)/;
+    return String(body || '').replace(/\r\n/g, '\n').split(/^(?=## )/m).filter((x) => x.startsWith('## ') && !known.test(x.slice(3).trim())).map((x) => x.trim());
+  }
+
+  function composeThoughtBody(rawBody, { claim, evidence, counter, followup }) {
+    const secs = parseThoughtSections(rawBody);
+    // 구조가 없던 노트는 본문 전체가 원문이므로 따로 덧붙일 구역이 없다
+    const extras = secs.hasStructured || /^## 원래 메모/m.test(rawBody) ? extraSections(rawBody) : [];
+    return [
+      `## 주장\n${claim}`,
+      `## 근거 · 연결\n${evidence || '- '}`,
+      `## 반대로 볼 수 있는 점\n${counter || '- '}`,
+      `## 이어지는 생각\n${followup || '- '}`,
+      ...extras,
+      `## 원래 메모\n${secs.hasStructured || /^## 원래 메모/m.test(rawBody) ? secs.original : String(rawBody || '').trim()}`,
+    ].join('\n\n') + '\n';
+  }
+
   async function saveThoughtStudio(relPath, promotePermanent) {
     const v = V();
-    const intr = I();
-    if (!v || !intr) return;
+    const files = window.JMOS_FILES;
+    if (!v || !files) return;
     const note = v.getState().byPath[relPath];
     if (!note) return;
-    const origSecs = parseThoughtSections(note.body);
-    const claim = (document.getElementById('jmos-st-claim')?.value || '').trim();
-    const evidence = (document.getElementById('jmos-st-evidence')?.value || '').trim();
-    const counter = (document.getElementById('jmos-st-counter')?.value || '').trim();
-    const followup = (document.getElementById('jmos-st-followup')?.value || '').trim();
-    const summary = (document.getElementById('jmos-st-summary')?.value || '').trim();
-    const wantWriting = Boolean(document.getElementById('jmos-st-writing')?.checked);
-    const wantPublish = Boolean(document.getElementById('jmos-st-publish')?.checked);
-
-    const dt = intr.todayStr();
-    const nextProps = { ...(note.props || {}), entity: '자료', kind: '생각', updated: dt };
-    if (summary) nextProps.summary = summary;
-    nextProps.publish = wantPublish;
-    nextProps.generated_by = (claim || evidence || counter || followup) ? 'hybrid' : (nextProps.generated_by || 'human');
-
-    // Sync '글감' tag cleanly
-    const tags = getNoteTagsArray(note).filter((t) => t !== '글감');
-    if (wantWriting) tags.push('글감');
-    nextProps.tags = tags;
-
-    if (promotePermanent) {
-      nextProps.stage = '영구';
-      nextProps.status = 'evergreen';
-      nextProps.reviewed = dt;
-    } else if (!nextProps.stage) {
-      nextProps.stage = '임시';
+    const val = (id) => (document.getElementById(id)?.value || '').trim();
+    const parts = { claim: val('jmos-st-claim'), evidence: val('jmos-st-evidence'), counter: val('jmos-st-counter'), followup: val('jmos-st-followup') };
+    const summary = val('jmos-st-summary');
+    if (promotePermanent && !parts.claim) {
+      toast('영구 생각은 주장 한 문장이 있어야 합니다. 주장 칸을 채워 주세요.');
+      document.getElementById('jmos-st-claim')?.focus();
+      return;
     }
+    const dt = v.todayStr();
+    const tags = getNoteTagsArray(note).filter((t) => t !== '글감');
+    if (document.getElementById('jmos-st-writing')?.checked) tags.push('글감');
+    const patch = { entity: '자료', kind: '생각', updated: dt, publish: Boolean(document.getElementById('jmos-st-publish')?.checked), tags };
+    if (summary) patch.summary = summary;
+    if (promotePermanent) Object.assign(patch, { stage: '영구', status: 'evergreen', reviewed: dt });
+    else if (!note.props.stage) patch.stage = '임시';
+    const editBody = (body) => composeThoughtBody(body, parts);
+    const msg = `feat(thoughts): ${promotePermanent ? 'promote permanent' : 'expand'} ${note.name}`;
 
-    const newBody = [
-      `## 주장`,
-      claim || '',
-      '',
-      `## 근거 · 연결`,
-      evidence || '- ',
-      '',
-      `## 반대로 볼 수 있는 점`,
-      counter || '- ',
-      '',
-      `## 이어지는 생각`,
-      followup || '- ',
-      '',
-      `## 원래 메모`,
-      origSecs.original || '',
-      '',
-    ].join('\n');
-
-    const md = v.serializeFrontmatterJS(nextProps, newBody);
-    await intr.commitNoteToVaultOrQueue(relPath, md, `feat(thoughts): ${promotePermanent ? 'promote permanent' : 'expand'} ${note.name}`);
-    toast(promotePermanent ? `✦ 영구 생각으로 승격·저장됨 (원문 보존): ${note.name}` : `💾 원문 보존 확장 저장 완료: ${note.name}`);
+    // 영구 생각의 파일명은 주장 문장이다. 이름이 바뀌면 이 노트를 가리키는 링크도 함께 고친다.
+    const title = promotePermanent ? v.cleanNoteTitle(parts.claim.split('\n')[0].replace(/^[-*>\s]+/, '').replace(/[.。]$/, '')) : note.name;
+    const target = promotePermanent ? `6. Resources/Thoughts/${title}.md` : relPath;
+    let res;
+    try {
+      if (target !== relPath && v.getState().token && !files.hasPendingEdit(relPath)) {
+        const moved = await files.relocateNote(relPath, target, {
+          patch,
+          editRaw: (raw) => {
+            const head = (raw.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/) || [''])[0];
+            return head + editBody(raw.slice(head.length));
+          },
+          message: msg,
+        });
+        res = { synced: true, path: moved.path };
+      } else {
+        res = { ...(await v.patchNoteProps(relPath, patch, msg, editBody)), path: relPath };
+      }
+    } catch (err) {
+      toast(`저장하지 못했습니다: ${err.message}`);
+      return;
+    }
+    toast(v.describeSaveResult(res, promotePermanent ? `영구 생각으로 저장했습니다: ${res.path}` : `저장했습니다: ${note.name}`));
+    if (!res.synced && !res.queued) return;
+    V19.studioPath = promotePermanent ? '' : relPath;
     v.renderAll();
   }
 
@@ -1566,7 +1502,7 @@
             }).join('')}
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;">
-            <span style="font-size:11.5px;color:var(--ink-3);">생성 경로: <code>6. Resources/[제목].md</code> · Frontmatter <code>kind: 구조, tags: [구조노트]</code></span>
+            <span style="font-size:11.5px;color:var(--ink-3);">생성 경로: <code>6. Resources/Thoughts/[제목].md</code> · Frontmatter <code>kind: 구조, tags: [구조노트]</code></span>
             <button type="button" class="ob-btn ob-btn--primary ob-btn--sm" onclick="window.JMOS_V19.createMocDraft()">🧭 구조 노트 목차 생성 (${selectedNotes.length}개 연결) →</button>
           </div>
         </div>
@@ -1605,7 +1541,7 @@
     if (!picked.length) { toast('최소 1개 이상의 생각/참고 노트를 선택해 주세요.'); return; }
 
     const dt = intr.todayStr();
-    const relPath = `6. Resources/${intr.sanitizeFilename(title)}.md`;
+    const relPath = `6. Resources/Thoughts/${v.cleanNoteTitle(title)}.md`;
     const flowLines = picked.map((n) => {
       const secs = parseThoughtSections(n.body);
       const role = n.props.summary || (secs.claim ? secs.claim.split('\n')[0].slice(0, 80) : '핵심 논점 연결');
@@ -1646,12 +1582,13 @@
       publish: false,
     }, body);
 
-    await intr.commitNoteToVaultOrQueue(relPath, md, `feat(moc): create structure note ${title}`);
+    const res = await v.createNote(relPath, md, `feat(moc): create structure note ${title}`);
+    toast(v.describeSaveResult(res, `구조 노트를 만들었습니다: ${res.path}`));
+    if (!res.synced && !res.queued) return;
     V19.mocBuilderOpen = false;
     V19.mocSelectedPaths = [];
     V19.mocDraftTitle = '';
-    toast(`🧭 구조 노트 생성 완료: ${relPath}`);
-    v.openNote(relPath);
+    v.openNote(res.path);
   }
 
   // ---------- B4: Writing ('글감') -> Public Channel Draft (publish: true) Pipeline ----------
@@ -1664,10 +1601,8 @@
     const curTags = getNoteTagsArray(note);
     const has = curTags.some((t) => t === '글감');
     const nextTags = has ? curTags.filter((t) => t !== '글감') : [...curTags, '글감'];
-    const nextProps = { ...(note.props || {}), tags: nextTags, updated: intr.todayStr() };
-    const md = v.serializeFrontmatterJS(nextProps, note.body || '');
-    await intr.commitNoteToVaultOrQueue(relPath, md, `feat(writing): ${has ? 'remove' : 'add'} 글감 tag on ${note.name}`);
-    toast(has ? `글감 태그 해제: ${note.name}` : `✍️ 글감 파이프라인에 추가됨: ${note.name}`);
+    const res = await v.patchNoteProps(relPath, { tags: nextTags, updated: v.todayStr() }, `feat(writing): ${has ? 'remove' : 'add'} 글감 tag on ${note.name}`);
+    toast(v.describeSaveResult(res, has ? `글감에서 뺐습니다: ${note.name}` : `글감에 넣었습니다: ${note.name}`));
     v.renderAll();
   }
 
@@ -1809,7 +1744,7 @@
     const body = (document.getElementById('jmos-pub-body')?.value || '').trim();
     if (!title || !body) { toast('제목과 본문을 입력해 주세요.'); return; }
     const dt = intr.todayStr();
-    const relPath = `6. Resources/Drafts/${intr.sanitizeFilename(title)}.md`;
+    const relPath = `6. Resources/Drafts/${v.cleanNoteTitle(title)}.md`;
     const srcNote = v.getState().byPath[sourcePath];
     const md = v.serializeFrontmatterJS({
       entity: '자료',
@@ -1821,10 +1756,11 @@
       updated: dt,
       publish: true,
     }, `${body}\n`);
-    await intr.commitNoteToVaultOrQueue(relPath, md, `feat(publish): create public draft ${title}`);
+    const res = await v.createNote(relPath, md, `feat(publish): create public draft ${title}`);
+    toast(v.describeSaveResult(res, `공개 초안을 저장했습니다: ${res.path}`));
+    if (!res.synced && !res.queued) return;
     V19.publishDraftSourcePath = '';
-    toast(`🌐 공개 초안 저장 완료 (publish: true): ${relPath}`);
-    v.openNote(relPath);
+    v.openNote(res.path);
   }
 
   // =========================================================================
@@ -1929,19 +1865,19 @@
 
     let readerBodyHtml = '';
     if (st.editingNote && !isClipping) {
-      const fullRaw = v.serializeFrontmatterJS(note.props, note.body);
+      const fullRaw = v.editorRawFor(note);
       readerBodyHtml = `
         <div style="margin-bottom:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
-            <span class="ob-mono" style="font-size:12px;color:var(--muted);">EDIT MARKDOWN &amp; FRONTMATTER (## 원래 메모 보존 원칙 준수)</span>
+            <span class="ob-mono" style="font-size:12px;color:var(--muted);">마크다운과 속성 편집 · 원래 메모 구역은 고치지 않습니다</span>
             ${isTempThought ? `<button class="ob-btn ob-btn--ai ob-btn--xs" id="btn-insert-perm-template">+ 영구 생각 AI 확장 섹션 틀 삽입</button>` : ''}
           </div>
           ${window.JMOS_V18 ? window.JMOS_V18.renderEditorToolbar(note) : ''}
           <textarea id="note-editor-textarea" class="textarea" style="min-height:460px;font-family:var(--font-mono);font-size:13px;">${esc(fullRaw)}</textarea>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
-          <button class="ob-btn ob-btn--sm" id="btn-cancel-edit">CANCEL</button>
-          <button class="ob-btn ob-btn--primary ob-btn--sm" id="btn-save-edit">COMMIT CHANGES +</button>
+          <button class="ob-btn ob-btn--sm" id="btn-cancel-edit">취소</button>
+          <button class="ob-btn ob-btn--primary ob-btn--sm" id="btn-save-edit">저장</button>
         </div>
       `;
     } else {
@@ -1999,12 +1935,13 @@
               ${!isClipping && !st.isPublicReadonly ? `<button type="button" class="ob-btn ob-btn--xs ${isPub ? 'ob-btn--primary' : ''}" onclick="window.JMOS_V18 && window.JMOS_V18.toggleNotePublishFlag('${esc(note.path)}', ${!isPub})" title="선별 공개(publish: true/false) 전환">${isPub ? '🌐 PUBLIC ON' : '🔒 비공개'}</button>` : ''}
               <button class="ob-btn ob-btn--xs ${splitActive ? 'ob-btn--ai' : ''}" id="btn-toggle-split">${splitActive ? 'CLOSE SPLIT [✕]' : '◨ SPLIT PANE'}</button>
               ${v.renderAuthorBadge ? v.renderAuthorBadge(note) : ''}
+              ${window.JMOS_FILES ? window.JMOS_FILES.renderNoteActions(note) : ''}
               ${st.isPublicReadonly
                 ? `<button type="button" class="ob-btn ob-btn--xs" onclick="window.__JMOS_VAULT__.openAuthModal()" title="편집·저장을 위해 비공개 볼트 PAT 연결">📖 읽기 전용 · AUTH 🔒</button>`
                 : (isClipping
                   ? `<span class="ob-badge ob-badge--warning">RAW CLIPPING · READ ONLY</span>`
                   : `<button class="ob-btn ob-btn--xs ${st.editingNote ? 'ob-btn--primary' : ''}" id="btn-toggle-edit">${st.editingNote ? 'VIEW MODE' : (st.safeWriteMode ? 'FULL EDIT 🔒' : 'EDIT NOTE')}</button>`)}
-              ${st.isPublicReadonly ? '' : `<a href="https://github.com/${esc(st.repo)}/blob/main/${v.encodeRepoPath(note.path)}" target="_blank" rel="noopener" class="ob-btn ob-btn--xs">GITHUB ↗</a>`}
+              ${st.isPublicReadonly ? '' : `<a href="https://github.com/${esc(st.repo)}/blob/HEAD/${v.encodeRepoPath(note.path)}" target="_blank" rel="noopener" class="ob-btn ob-btn--xs">GITHUB ↗</a>`}
             </div>
           </div>
           ${readerBodyHtml}

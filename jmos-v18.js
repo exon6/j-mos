@@ -318,7 +318,7 @@
 
     let category = 'thought';
     let folder = '0. Inbox/';
-    let reason = '개인 생각·메모 → 수집함 저장 (AI 워크플로우 자동 분류 대상)';
+    let reason = '뚜렷한 종류를 찾지 못해 수집함 메모로 저장';
 
     const hasMacroContext = Boolean(url) || /saveticker|세이브티커|bloomberg|wsj|ft\.com|cnbc|뉴스|시황|속보|발표|지표|리포트/i.test(combined);
     if (isTask && !url && macroHits === 0) {
@@ -336,7 +336,7 @@
     } else if (url || files.length > 0) {
       category = 'ref';
       folder = files.length ? 'Clippings/' : '0. Inbox/';
-      reason = files.length ? `첨부 파일 ${files.length}건 → Clippings 업로드` : '외부 링크 감지 → 참고 자료 보관';
+      reason = files.length ? `첨부 파일 ${files.length}건 보관` : '외부 링크 감지 → 수집함에 주소 보관';
     }
 
     // 7. Derive crisp title
@@ -353,7 +353,7 @@
   const CAT_META = {
     macro: { icon: '🌐', label: '매크로 뉴스' },
     sa: { icon: '📑', label: '종목·SA 클리핑' },
-    thought: { icon: '💡', label: '생각 노트 (Inbox)' },
+    thought: { icon: '💡', label: '생각·메모' },
     ref: { icon: '📌', label: '참고·웹클립' },
     task: { icon: '☑', label: '할일·일정' },
   };
@@ -367,7 +367,7 @@
     if (presetTextOrMode && !['macro', 'sa', 'thought', 'ref', 'task'].includes(presetTextOrMode)) {
       initialText = String(presetTextOrMode);
     }
-    // Never pre-lock category override — always let AI auto-classify dynamically unless user manually overrides!
+    // 직접 고르기 전에는 항상 자동 분류를 쓴다
     modal.classList.add('open');
     renderSmartCaptureBody(initialText);
   }
@@ -376,15 +376,14 @@
     const body = document.getElementById('jmos-capture-body');
     if (!body) return;
     const v = V();
-    const hasTok = Boolean(v && v.getState().token);
     body.innerHTML = `
       <div class="jmos-smart-box">
-        <textarea id="jmos-smart-text" class="textarea jmos-smart-textarea" placeholder="그냥 적거나 통째로 붙여넣으세요 — 메모, SaveTicker 매크로, Seeking Alpha 글/URL, 할 일 무엇이든 OK!&#10;저장하면 AI가 자동으로 분류(매크로·종목·생각·할일)해서 알맞은 폴더와 대시보드에 꽂아줍니다. (Ctrl+Enter 즉시 저장)">${esc(initialText)}</textarea>
+        <textarea id="jmos-smart-text" class="textarea jmos-smart-textarea" placeholder="그냥 적거나 통째로 붙여넣으세요 — 메모, 매크로 뉴스, 종목 분석 글, 주소, 할 일.&#10;낱말을 보고 종류를 정해 알맞은 폴더에 저장합니다. 아래에서 미리 확인하고 바꿀 수 있습니다. (Ctrl+Enter 저장)">${esc(initialText)}</textarea>
 
         <div id="jmos-smart-dropzone" class="jmos-dropzone">
           <input type="file" id="jmos-smart-file-input" accept=".md,.txt,.png,.jpg,.jpeg,.webp,text/markdown,text/plain,image/*" multiple style="display:none;" />
           <label for="jmos-smart-file-input" class="ob-btn ob-btn--xs" style="cursor:pointer;">📎 파일 첨부 (.md · .txt · 이미지)</label>
-          <span style="font-size:11.5px;color:var(--ink-3);">또는 여기에 파일을 끌어다 놓으세요 — 첨부 파일도 자동 분석·업로드됩니다</span>
+          <span style="font-size:11.5px;color:var(--ink-3);">또는 여기에 끌어다 놓으세요. 사진은 볼트를 연결한 뒤 저장할 수 있습니다.</span>
         </div>
         <div id="jmos-smart-file-chips" class="jmos-file-chips"></div>
 
@@ -394,7 +393,7 @@
           <summary>⚙ 분류 직접 수정 (평소엔 건드릴 필요 없음)</summary>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-top:8px;">
             <select id="jmos-ov-cat" class="input" style="font-size:12px;" onchange="window.JMOS_V18.updateSmartOverride()">
-              <option value="">🤖 AI 자동 선택</option>
+              <option value="">자동 선택</option>
               <option value="macro">🌐 매크로 뉴스</option>
               <option value="sa">📑 종목·SA 클리핑</option>
               <option value="thought">💡 생각 노트</option>
@@ -412,11 +411,8 @@
         </details>
 
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;">
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2);cursor:pointer;">
-            <input type="checkbox" id="jmos-smart-dispatch-ai" ${hasTok ? '' : 'disabled'} />
-            <span>⚡ 저장 후 볼트 AI 분류 워크플로우(<code class="ob-mono">sigma-inbox-sync</code>) 실행</span>
-          </label>
-          <button type="button" class="ob-btn ob-btn--primary" id="btn-jmos-smart-save" onclick="window.JMOS_V18.submitSmartCapture()">✨ 저장 + AI 자동 분류 →</button>
+          <button type="button" class="ob-btn ob-btn--sm" data-tab="inbox" onclick="document.getElementById('jmos-capture-modal').classList.remove('open')">수집함에서 자세히 적기</button>
+          <button type="button" class="ob-btn ob-btn--primary" id="btn-jmos-smart-save" onclick="window.JMOS_V18.submitSmartCapture()">저장</button>
         </div>
       </div>
     `;
@@ -481,6 +477,14 @@
     `).join('');
   }
 
+  function recordKindOf(inbox, info, override, txt) {
+    const guess = inbox.suggestKind(txt);
+    if (info.category === 'task') return guess === '일정' ? '일정' : '할일';
+    if (info.category === 'ref') return override ? '참고' : '메모';
+    if (override) return '생각';
+    return info.url ? '메모' : guess;
+  }
+
   function resolveCaptureClassification(rawText, files = [], override = {}) {
     const txt = String(rawText || '');
     const auto = analyzeCaptureContent(txt, files);
@@ -496,6 +500,12 @@
     }
     if (ovTk) auto.ticker = ovTk;
     if (ovSt) auto.stance = ovSt;
+    // 매크로·종목 클리핑이 아닌 기록은 수집함과 같은 종류·폴더 규칙을 쓴다
+    const inbox = window.JMOS_INBOX;
+    if (inbox && !['macro', 'sa'].includes(auto.category)) {
+      auto.recordKind = recordKindOf(inbox, auto, ovCat, txt);
+      if (!files.length) auto.folder = `${inbox.ROUTES[auto.recordKind].folder}/`;
+    }
     return { txt, info: auto };
   }
 
@@ -514,15 +524,15 @@
     if (!box) return;
     const { txt, info } = getMergedAnalysis();
     if (!txt.trim() && !V18.smartFiles.length) {
-      box.innerHTML = `<span style="color:var(--ink-3);font-size:11.5px;">🤖 글이나 URL을 붙여넣거나 파일을 넣으면 <strong>AI 자동 분류 결과</strong>가 여기에 실시간 표시됩니다.</span>`;
+      box.innerHTML = `<span style="color:var(--ink-3);font-size:11.5px;">글이나 주소를 넣으면 저장될 종류와 폴더가 여기에 표시됩니다.</span>`;
       return;
     }
     const meta = CAT_META[info.category] || CAT_META.thought;
     const stLabel = info.stance === 'bullish' ? '▲ 강세/리스크온' : (info.stance === 'bearish' ? '▼ 약세/리스크오프' : '◆ 중립');
     box.innerHTML = `
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <span class="ob-badge ob-badge--ai">🤖 AI 자동분류</span>
-        <strong style="font-size:12.5px;color:var(--ink-1);">${meta.icon} ${meta.label}</strong>
+        <span class="ob-badge">자동 분류</span>
+        <strong style="font-size:12.5px;color:var(--ink-1);">${info.recordKind ? esc(info.recordKind) : `${meta.icon} ${meta.label}`}</strong>
         ${info.ticker ? `<span class="ob-badge ob-mono">${esc(info.ticker)}</span>` : ''}
         ${info.category === 'macro' || info.category === 'sa' ? `<span class="jmos-sent-tag ${info.stance}">${stLabel}</span>` : ''}
         ${info.target ? `<span class="ob-badge ob-mono">목표 ${esc(info.target)}</span>` : ''}
@@ -533,91 +543,64 @@
     `;
   }
 
-  async function executeSmartCapture({ rawText = '', files = [], override = {}, dispatchWorkflow = false } = {}) {
+  /* 한 칸 입력을 저장한다. 하나라도 저장하지 못하면 ok: false와 사유를 돌려주고, 호출한 화면은 입력을 지우지 않는다. */
+  async function executeSmartCapture({ rawText = '', files = [], override = {} } = {}) {
     const intr = I();
     const v = V();
-    if (!intr || !v) return { ok: false };
+    const inbox = window.JMOS_INBOX;
+    if (!intr || !v || !inbox) return { ok: false, message: '화면을 새로고침한 뒤 다시 시도해 주세요.' };
     const { txt, info } = resolveCaptureClassification(rawText, files, override);
     const cleanTxt = txt.trim();
-    if (!cleanTxt && !files.length) {
-      return { ok: false, empty: true };
-    }
+    if (!cleanTxt && !files.length) return { ok: false, empty: true };
 
-    const uploadedLinks = [];
-    let combinedFileText = '';
-    for (const file of files) {
-      try {
-        const buf = await file.arrayBuffer();
-        const rawBytes = new Uint8Array(buf);
-        const isImg = /^image\//i.test(file.type) || /\.(png|jpe?g|webp|gif)$/i.test(file.name);
-        const relPath = isImg ? `Clippings/Assets/${intr.todayStr()}_${file.name}` : `Clippings/${file.name}`;
-        if (!isImg) {
-          const decoded = new TextDecoder().decode(rawBytes);
-          combinedFileText += `\n\n${decoded.slice(0, 1200)}`;
-          if (v.getState().mode !== 'locked') v.upsertNoteInMemory(relPath, decoded, false);
-        }
-        if (v.getState().token && v.ghPutFileBase64 && v.bytesToB64) {
-          await v.ghPutFileBase64(relPath, v.bytesToB64(rawBytes), `feat(clippings): upload ${file.name} via J·MOS Smart Inbox`);
-        }
-        uploadedLinks.push(isImg ? `![[${file.name}]]` : `[[${file.name.replace(/\.md$/i, '')}]]`);
-      } catch (err) {
-        toast(`파일 업로드 오류(${file.name}): ${err.message}`);
+    const isImg = (f) => /^image\//i.test(f.type) || /\.(png|jpe?g|webp|gif)$/i.test(f.name);
+    const photos = files.filter(isImg);
+    const docs = files.filter((f) => !isImg(f));
+    const fail = (message, savedFiles = []) => ({ ok: false, message, savedFiles });
+
+    let links = [];
+    if (docs.length) {
+      const { saved, failed } = await v.saveClippingFiles(docs);
+      links = saved.map((x) => `[[${x.path.split('/').pop().replace(/\.md$/i, '')}]]`);
+      if (failed.length) {
+        const names = new Set(saved.map((x) => x.name));
+        return fail(failed.map((x) => `${x.name}: ${x.reason}`).join(' · '), docs.filter((f) => names.has(f.name)));
       }
     }
-
-    let finalInfo = info;
-    if (!cleanTxt && combinedFileText.trim()) {
-      finalInfo = resolveCaptureClassification(combinedFileText, files, override).info;
-    }
-
-    const bodyWithFiles = [cleanTxt, uploadedLinks.length ? `\n\n### 첨부 파일\n${uploadedLinks.map((l) => `- ${l}`).join('\n')}` : ''].filter(Boolean).join('');
-
-    if (finalInfo.category === 'macro') {
-      await intr.saveMacroClipRecord({
-        title: finalInfo.title || '매크로 클리핑',
-        source: finalInfo.source,
-        stance: finalInfo.stance,
-        summary: bodyWithFiles || combinedFileText.slice(0, 400),
-        url: finalInfo.url,
-      });
-    } else if (finalInfo.category === 'sa') {
-      const saStance = finalInfo.stance === 'bullish' ? 'Bullish' : (finalInfo.stance === 'bearish' ? 'Bearish' : 'Neutral');
-      await intr.saveSaClipRecord({
-        ticker: finalInfo.ticker || intr.JSTATE.activeTicker || 'NVDA',
-        title: finalInfo.title || `${finalInfo.ticker || '종목'} 분석 클리핑`,
-        source: finalInfo.source || 'Seeking Alpha',
-        stance: saStance,
-        target: finalInfo.target,
-        summary: bodyWithFiles || combinedFileText.slice(0, 400),
-        url: finalInfo.url,
-      });
-    } else if (cleanTxt || uploadedLinks.length) {
-      const kind = finalInfo.category === 'task' ? 'task' : (finalInfo.category === 'ref' ? 'reference' : 'inbox');
-      const relPath = kind === 'task'
-        ? `5. Tasks/${intr.todayStr()}_${intr.sanitizeFilename(finalInfo.title || '할일')}.md`
-        : `0. Inbox/${intr.todayStr()}_${intr.sanitizeFilename(finalInfo.title || '빠른메모')}.md`;
-      const md = v.serializeFrontmatterJS({
-        entity: kind === 'task' ? '할일' : '자료',
-        kind: kind === 'task' ? '할일' : (kind === 'reference' ? '참고' : '생각'),
-        do_date: kind === 'task' ? intr.todayStr() : undefined,
-        ai_auto_category: finalInfo.category,
-        needs_ai_triage: true,
-        ticker: finalInfo.ticker || '',
-        source: finalInfo.source || 'J·MOS 초간단 수집함',
-        url: finalInfo.url || '',
-        captured: intr.todayStr(),
-        publish: false,
-      }, `## 원래 메모\n${bodyWithFiles || combinedFileText.slice(0, 800)}\n`);
-      await intr.commitNoteToVaultOrQueue(relPath, md, `feat(inbox): smart capture ${finalInfo.title} via J·MOS`);
-    }
-
-    if (dispatchWorkflow && v.getState().token && v.ghTriggerWorkflow) {
+    if (photos.length) {
       try {
-        await v.ghTriggerWorkflow('sigma-inbox-sync.yml', { apply: true });
-        toast('⚡ 볼트 AI 자동 분류 워크플로우(sigma-inbox-sync) 실행 요청됨!');
-      } catch (_) {}
+        const res = await inbox.saveReference({ files: photos, source: '', point: '', thought: [cleanTxt, ...links].filter(Boolean).join('\n') });
+        return { ok: true, info, res };
+      } catch (err) {
+        return fail(err.message, docs);
+      }
     }
-    return { ok: true, info: finalInfo };
+    if (!cleanTxt) return { ok: true, info, message: `클리핑 ${links.length}건을 보관했습니다.` };
+
+    const body = links.length ? `${cleanTxt}\n\n### 첨부 파일\n${links.map((l) => `- ${l}`).join('\n')}` : cleanTxt;
+    let res;
+    if (info.category === 'macro') {
+      res = await intr.saveMacroClipRecord({ title: info.title || '매크로 클리핑', source: info.source, stance: info.stance, summary: body, url: info.url });
+    } else if (info.category === 'sa') {
+      const saStance = info.stance === 'bullish' ? 'Bullish' : (info.stance === 'bearish' ? 'Bearish' : 'Neutral');
+      res = await intr.saveSaClipRecord({
+        ticker: info.ticker || intr.JSTATE.activeTicker || 'NVDA',
+        title: info.title || `${info.ticker || '종목'} 분석 클리핑`,
+        source: info.source || 'Seeking Alpha',
+        stance: saStance,
+        target: info.target,
+        summary: body,
+        url: info.url,
+      });
+    } else {
+      let kind = info.recordKind;
+      const when = inbox.parseWhen(cleanTxt);
+      if (kind === '일정' && !when.date) kind = '할일';
+      const isTask = kind === '할일' || kind === '일정';
+      res = await inbox.saveRecord({ kind, text: body, title: info.title, source: info.url || undefined, ...(isTask ? when : {}) });
+    }
+    if (res && !res.synced && !res.queued) return fail(v.describeSaveResult(res, ''), docs);
+    return { ok: true, info, res };
   }
 
   async function submitSmartCapture() {
@@ -630,12 +613,28 @@
       ticker: document.getElementById('jmos-ov-ticker')?.value || '',
       stance: document.getElementById('jmos-ov-stance')?.value || '',
     };
-    const wantDispatch = Boolean(document.getElementById('jmos-smart-dispatch-ai')?.checked);
-    const res = await executeSmartCapture({ rawText, files, override, dispatchWorkflow: wantDispatch });
+    const btn = document.getElementById('btn-jmos-smart-save');
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    let res;
+    try {
+      res = await executeSmartCapture({ rawText, files, override });
+    } catch (err) {
+      res = { ok: false, message: err.message };
+    } finally {
+      if (btn) btn.disabled = false;
+    }
     if (res.empty) {
       toast('내용을 입력하거나 파일을 첨부해 주세요.');
       return;
     }
+    if (!res.ok) {
+      V18.smartFiles = V18.smartFiles.filter((f) => !(res.savedFiles || []).includes(f));
+      renderSmartFileChips();
+      toast(res.message);
+      return;
+    }
+    toast(res.message || v.describeSaveResult(res.res, `저장했습니다: ${(res.res && res.res.path) || ''}`));
     document.getElementById('jmos-capture-modal')?.classList.remove('open');
 
     V18.smartFiles = [];
@@ -661,7 +660,7 @@
     if (tasks.length) {
       await Promise.all(tasks);
       const v = V();
-      if (v && (v.getState().activeTab === 'invest' || v.getState().activeTab === 'macro')) v.renderAll();
+      if (v && (v.getState().activeTab === 'invest' || v.getState().activeTab === 'macro')) v.refreshView();
     }
   }
 
@@ -1455,7 +1454,8 @@
     body.innerHTML = `
       <div style="font-size:12.5px;color:var(--ink-2);line-height:1.58;margin-bottom:12px;">
         <strong>publish: true</strong>로 표시한 소수 종목 분석글만 선별해 공개 리서치 채널로 발행할 수 있습니다.
-        나머지 모든 볼트 노트(<code class="ob-mono">publish: false</code> 또는 미지정)는 <strong>절대 포함되지 않습니다.</strong>
+        이 버튼으로 내보내는 HTML에는 <code class="ob-mono">publish: true</code> 노트만 들어갑니다.
+        ${st.publicBundleFull ? '<br/><strong style="color:var(--down);">이 사이트가 함께 배포하는 data/vault-index.json에는 publish 값과 상관없이 볼트 노트 전체가 공개되어 있습니다.</strong> 범위는 볼트의 .jmos-sync/public-filter.json에서 바꿉니다.' : ''}
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
@@ -1506,11 +1506,9 @@
     const v = V();
     const intr = I();
     if (!v || !intr) return;
-    const note = v.getState().byPath[relPath];
-    if (!note) return;
-    const nextProps = { ...(note.props || {}), publish: Boolean(nextVal) };
-    const md = v.serializeFrontmatterJS(nextProps, note.body || '');
-    await intr.commitNoteToVaultOrQueue(relPath, md, `chore(publish): set publish=${nextVal} on ${relPath}`);
+    if (!v.getState().byPath[relPath]) return;
+    const res = await v.patchNoteProps(relPath, { publish: Boolean(nextVal) }, `chore(publish): set publish=${nextVal} on ${relPath}`);
+    toast(v.describeSaveResult(res, nextVal ? '공개로 바꿨습니다.' : '비공개로 바꿨습니다.'));
     renderPublicDeskBody();
     v.renderAll();
   }

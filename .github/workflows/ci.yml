@@ -16,8 +16,14 @@ jobs:
           node-version: '20'
       - name: Syntax check all JS files
         run: |
-          for f in app.js v2.js jmos-research.js jmos-v18.js jmos-v19.js sw.js; do
+          for f in *.js theme/*.js; do
             node --check "$f"
           done
+      - name: Block private vault notes in this public repo
+        run: |
+          if git -c core.quotepath=off ls-files -- '*.md' | grep -vE '^(README\.md|docs/)'; then
+            echo "::error::공개 저장소에 볼트 노트(.md)가 들어 있습니다. 개인 기록은 비공개 볼트에만 저장하세요."
+            exit 1
+          fi
       - name: Run unit & mock verification tests
         run: node tests/verify_jmos.mjs

@@ -555,9 +555,9 @@ button.jmos-tape-item:hover {
   background: rgba(124, 58, 237, 0.09);
 }
 
-/* Mobile 4-Tab Bar & Responsive */
+/* Mobile 5-Tab Bar & Responsive */
 .jmos-mobile-nav {
-  grid-template-columns: repeat(4, 1fr) !important;
+  grid-template-columns: repeat(5, 1fr) !important;
 }
 @media (max-width: 1080px) {
   .jmos-alpha-shell {

@@ -1,0 +1,7 @@
+# 이 저장소는 공개다. 볼트 노트와 비밀값을 넣지 않는다.
+/[0-9]*. */
+/Clippings/
+/.sigma-sync/
+/.jmos-sync/
+.env*
+node_modules/

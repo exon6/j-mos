@@ -1,6 +1,6 @@
 /* SIGMA OS V2 MODULES:
    1. 6-Stock Earnings Call & CapEx Time-Series Interactive SVG Chart
-   2. Obsidian Note Connection Graph View (HTML5 Canvas: 1-Hop, 2-Hop, Global)
+   2. Note Connection Graph View (HTML5 Canvas: 1-Hop, 2-Hop, Global)
    3. Split Pane Side-by-Side Reader & Thought/Thesis Editor
    4. Daily Note Habit & Review Calendar Heatmap (1. Daily Note/)
 */
@@ -756,7 +756,16 @@
     );
 
     const rightNote = appState.byPath[v2State.splitRightPath] || candidates[0];
-    const fullRaw = rightNote ? serializeFmFn(rightNote.props, rightNote.body) : "";
+    // 저장 기준은 GitHub에서 확인한 최신 원문. 아직 못 받았으면 인덱스 내용으로 보여 주고 저장 때 충돌을 확인한다.
+    const base = rightNote && appState.noteBases ? appState.noteBases[rightNote.path] : null;
+    const fullRaw = rightNote ? (base ? base.raw : serializeFmFn(rightNote.props, rightNote.body)) : "";
+    const lockedReason = !rightNote
+      ? ""
+      : rightNote.top_folder === "Clippings"
+        ? "Clippings 원본은 수정하지 않고 보존합니다."
+        : rightNote.truncated
+          ? "본문 일부만 불러온 노트입니다. 전체를 받은 뒤 편집할 수 있습니다."
+          : "";
 
     const optionsHtml = candidates
       .map(
@@ -787,16 +796,18 @@
 
         ${
           rightNote
-            ? v2State.splitRightMode === "edit"
+            ? v2State.splitRightMode === "edit" && lockedReason
+              ? `<div class="ob-block" style="padding:12px;font-size:13px;">${esc(lockedReason)}</div><div class="md-body">${renderMarkdownFn(rightNote.body, rightNote)}</div>`
+              : v2State.splitRightMode === "edit"
               ? `<div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
                     <span class="ob-mono" style="font-size:11.5px;color:var(--muted);">TARGET: ${esc(rightNote.path)}</span>
                     <button class="ob-btn ob-btn--ai ob-btn--xs" id="btn-split-insert-ai">+ 영구 생각 AI 확장 섹션 삽입</button>
                   </div>
-                  <textarea id="split-right-textarea" class="textarea" style="min-height:460px;font-family:var(--font-mono);font-size:13px;margin-bottom:10px;">${esc(
+                  <textarea id="split-right-textarea" class="textarea" data-base-sha="${esc(base ? base.sha : "")}" style="min-height:460px;font-family:var(--font-mono);font-size:13px;margin-bottom:10px;">${esc(
                     fullRaw
                   )}</textarea>
-                  <button class="ob-btn ob-btn--primary" id="btn-split-save" style="width:100%;">COMMIT RIGHT PANE TO VAULT +</button>
+                  <button class="ob-btn ob-btn--primary" id="btn-split-save" style="width:100%;">오른쪽 노트 저장</button>
                 </div>`
               : `<div class="md-body">${renderMarkdownFn(rightNote.body, rightNote)}</div>`
             : ""

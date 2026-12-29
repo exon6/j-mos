@@ -4,7 +4,7 @@
                  Major Macro News + User Clipped Macro News Unified Feed)
    - Priority 2: Followed & Leading Stocks Precision Workbench (QLD Core,
                  Interactive Damodaran DCF Simulator, Option IV / 1σ / GEX Study,
-                 Followed-Only News, Seeking Alpha Web Clipping -> Obsidian Vault,
+                 Followed-Only News, Seeking Alpha Web Clipping -> Private Vault,
                  Super-Gem Outlier Radar)
    - Priority 3: Global Quick Capture Modal (Life OS + Macro + SA -> GitHub Vault)
 ========================================================================= */
@@ -289,7 +289,7 @@
     const v = V();
     renderLiveTickerTape();
     if (v && (v.getState().activeTab === 'invest' || v.getState().activeTab === 'macro' || v.getState().activeTab === 'alpha')) {
-      v.renderAll();
+      v.refreshView();
     }
     return true;
   }
@@ -437,62 +437,48 @@
   }
 
   // ---------- 2. Vault Direct Commit + Offline Queue Helper ----------
-  function upsertSyncQueueItem(relPath, markdownContent, commitMsg) {
-    const idx = JSTATE.syncQueue.findIndex((x) => x.path === relPath);
-    const item = { path: relPath, content: markdownContent, msg: commitMsg, at: nowKstStr() };
-    if (idx >= 0) JSTATE.syncQueue[idx] = item;
-    else JSTATE.syncQueue.push(item);
-    saveJsonLS(LS_KEYS.syncQueue, JSTATE.syncQueue);
-    renderSyncQueueBanner();
-  }
-
   function reloadSyncQueueFromStorage() {
     JSTATE.syncQueue = loadJsonLS(LS_KEYS.syncQueue, []);
     renderSyncQueueBanner();
   }
 
-  async function commitNoteToVaultOrQueue(relPath, markdownContent, commitMsg) {
+  // 저장 경로는 app.js의 saveNoteToVaultOrQueue 하나로 통일한다. 여기서는 결과 안내와 오류 기록만 한다.
+  async function commitNoteToVaultOrQueue(relPath, markdownContent, commitMsg, opts) {
     const v = V();
-    if (!v) return { synced: false };
-    const st = v.getState();
-    if (st.mode !== 'locked') {
-      v.upsertNoteInMemory(relPath, markdownContent, false);
-    }
-    if (st.token) {
-      try {
-        await v.ghPutFile(relPath, markdownContent, commitMsg);
-        if (JSTATE.syncErrors && JSTATE.syncErrors[relPath]) delete JSTATE.syncErrors[relPath];
-        const idx = JSTATE.syncQueue.findIndex((x) => x.path === relPath);
-        if (idx >= 0) {
-          JSTATE.syncQueue.splice(idx, 1);
-          saveJsonLS(LS_KEYS.syncQueue, JSTATE.syncQueue);
-        }
-        toast(`✓ 볼트 커밋 완료: ${relPath}`);
-        renderSyncQueueBanner();
-        return { synced: true };
-      } catch (err) {
-        JSTATE.syncErrors = JSTATE.syncErrors || {};
-        JSTATE.syncErrors[relPath] = String(err && err.message ? err.message : err);
-        upsertSyncQueueItem(relPath, markdownContent, commitMsg);
-        toast(`로컬 저장됨 (GitHub 재시도 대기): ${err.message}`);
-        return { synced: false };
-      }
-    } else {
-      upsertSyncQueueItem(relPath, markdownContent, commitMsg);
-      toast(`✓ 로컬 저장 완료 (AUTH 🔒 연결 시 볼트에 자동 동기화 가능)`);
-      return { synced: false };
-    }
+    if (!v) return { synced: false, queued: false };
+    const res = await v.saveNoteToVaultOrQueue(relPath, markdownContent, commitMsg, opts);
+    return reportSaveResult(res, relPath);
+  }
+
+  // 새 노트 전용: 같은 이름이 있으면 덮어쓰지 않고 번호를 붙인다. 실제 저장 경로는 res.path.
+  async function createNoteInVault(relPath, markdownContent, commitMsg) {
+    const v = V();
+    if (!v) return { synced: false, queued: false, path: relPath };
+    const res = await v.createNote(relPath, markdownContent, commitMsg);
+    return reportSaveResult(res, res.path);
+  }
+
+  function reportSaveResult(res, relPath) {
+    const v = V();
+    JSTATE.syncErrors = JSTATE.syncErrors || {};
+    if (res.synced) delete JSTATE.syncErrors[relPath];
+    else if (res.error) JSTATE.syncErrors[relPath] = String(res.error.message || res.error);
+    toast(res.synced || res.queued ? v.describeSaveResult(res, res.synced ? `✓ 볼트 저장 완료: ${relPath}` : '✓ 로컬에 보관했습니다. 🔒 연결 후 동기화됩니다') : v.describeSaveResult(res, ''));
+    renderSyncQueueBanner();
+    return res;
   }
 
   async function putWithConflictRetry(v, item) {
+    // baseSha가 있는 항목은 편집을 시작한 뒤 원격이 바뀌었는지 확인한다. 예전 형식 항목은 그대로 최신 sha로 저장한다.
+    const put = () => v.ghPutFile(item.path, item.content, item.msg, undefined, { baseSha: item.baseSha });
     try {
-      return await v.ghPutFile(item.path, item.content, item.msg);
+      return await put();
     } catch (err) {
       const msg = String(err && err.message ? err.message : err);
       const isConflict = (err && err.status === 409) || msg.includes('(409)');
       if (!isConflict) throw err;
       // 409 충돌 시 최신 sha를 다시 조회하여 1회 재시도
-      return await v.ghPutFile(item.path, item.content, item.msg);
+      return await put();
     }
   }
 
@@ -507,7 +493,7 @@
       return;
     }
     if (!JSTATE.syncQueue.length) {
-      toast('동기화 대기 중인 로컬 클리핑이 없습니다.');
+      toast('동기화 대기 중인 항목이 없습니다.');
       renderSyncQueueBanner();
       return;
     }
@@ -522,8 +508,9 @@
     try {
       for (const item of snapshot) {
         try {
-          await putWithConflictRetry(v, item);
-          v.upsertNoteInMemory(item.path, item.content, false);
+          const res = await putWithConflictRetry(v, item);
+          v.upsertNoteInMemory((res && res.savedAsCopy) || item.path, item.content, false);
+          if (res && res.savedAsCopy) await v.refreshNoteFromGitHub(item.path).catch(() => {});
           delete JSTATE.syncErrors[item.path];
           okCount += 1;
           // 실제 200/201 성공한 항목만 대기열에서 개별 제거
@@ -543,7 +530,7 @@
 
     renderSyncQueueBanner();
     if (failCount === 0) {
-      toast(`✓ 로컬 클리핑 ${okCount}건을 비공개 Obsidian 볼트에 순차 커밋했습니다!`);
+      toast(`✓ 대기 중이던 ${okCount}건을 비공개 볼트에 저장했습니다.`);
     } else {
       toast(`⚠ ${okCount}건 커밋 완료, ${failCount}건 실패 (실패 항목은 로컬 대기열에 안전하게 보존됨)`);
     }
@@ -728,8 +715,8 @@
           ${st.token
             ? `📤 미동기화 로컬 클리핑 <strong>${pending}건</strong>이 있습니다.`
             : (st.mode === 'public_readonly'
-              ? `📖 <strong>공개 연구·위키 ${st.notes.length}건 무인증 열람 중</strong> — 삶의 홈·편집·볼트 커밋은 <strong>AUTH 🔒 연결</strong> 시 활성화됩니다.${pending ? ` (로컬 대기 ${pending}건)` : ''}`
-              : `🔒 비공개 Obsidian 볼트 미연결 상태 — 지금도 모든 매크로·종목 분석과 로컬 클리핑이 가능하며, <strong>AUTH 연결</strong> 시 GitHub 볼트에 자동 저장됩니다.${pending ? ` (대기 ${pending}건)` : ''}`)}
+              ? `📖 <strong>노트 ${st.notes.length}건 읽기 전용 열람 중</strong> — 편집과 저장은 <strong>🔒 볼트 연결</strong> 후 할 수 있습니다.${pending ? ` (로컬 대기 ${pending}건)` : ''}`
+              : `🔒 비공개 볼트 미연결 상태 — 매크로·종목 분석과 로컬 보관은 지금도 가능하며, <strong>볼트를 연결</strong>하면 GitHub 볼트에 저장됩니다.${pending ? ` (대기 ${pending}건)` : ''}`)}
         </span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${st.token && pending
@@ -755,7 +742,7 @@
           vaultList.push({
             id: 'v_' + n.path,
             title: n.name,
-            source: (n.props && n.props.source) || 'Obsidian 볼트',
+            source: (n.props && n.props.source) || '볼트',
             stance: (n.props && n.props.macro_stance) || 'neutral',
             summary: (n.props && n.props.summary) || (n.body || '').replace(/^#+\s.*$/gm, '').trim().slice(0, 220),
             url: (n.props && n.props.url) || '',
@@ -1053,7 +1040,7 @@
                   <option value="bearish">▼ 리스크오프</option>
                 </select>
               </div>
-              <textarea id="jmos-mclip-body" class="textarea" style="min-height:68px;font-size:12.5px;" placeholder="핵심 수치·내용과 내 QLD/매크로 해석을 적어두면 상단 QLD 비중 가드와 Obsidian 볼트에 즉시 반영됩니다..."></textarea>
+              <textarea id="jmos-mclip-body" class="textarea" style="min-height:68px;font-size:12.5px;" placeholder="핵심 수치·내용과 내 QLD/매크로 해석을 적어두면 상단 QLD 비중 가드와 볼트에 반영됩니다..."></textarea>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;flex-wrap:wrap;">
                 <input id="jmos-mclip-url" class="input" style="flex:1;min-width:160px;font-size:11.5px;" placeholder="원문 URL (선택)" />
                 <button class="ob-btn ob-btn--primary ob-btn--sm" type="button" onclick="window.JMOS.submitInlineMacroClip()">💾 매크로에 반영 · 볼트 저장</button>
@@ -1685,11 +1672,11 @@
 
           <!-- C. Seeking Alpha Web Clipping & My Stock Verdict Note + Followed-Only News -->
           <div class="grid-2" style="align-items:start;">
-            <!-- LEFT: Seeking Alpha Clipping & Final Thesis Composer (Obsidian Vault Direct) -->
+            <!-- LEFT: Seeking Alpha Clipping & Final Thesis Composer (Private Vault Direct) -->
             <div class="ob-card ob-card--elevated" style="margin-bottom:0;">
               <div class="ob-card__head">
                 <div>
-                  <div class="jmos-kicker">SEEKING ALPHA CLIPPING &amp; PERSONAL THESIS · OBSIDIAN VAULT</div>
+                  <div class="jmos-kicker">SEEKING ALPHA CLIPPING &amp; PERSONAL THESIS · 비공개 볼트</div>
                   <div style="font-size:14.5px;font-weight:800;">📑 ${esc(sym)} 분석글 클리핑 &amp; 내 최종 판단 노트</div>
                 </div>
                 <div class="seg-group">
@@ -1862,7 +1849,7 @@
       </div>
       ${extraFields}
       <input id="cap-title" class="input" style="margin-bottom:8px;" placeholder="${m === 'macro' ? '매크로 뉴스 제목...' : (m === 'sa' ? 'Seeking Alpha 분석글 제목...' : '노트 제목...')}" />
-      <textarea id="cap-body" class="textarea" style="min-height:130px;margin-bottom:8px;" placeholder="내용을 입력하거나 붙여넣으세요 (Markdown 지원 · 비공개 Obsidian 볼트 직결 저장)..."></textarea>
+      <textarea id="cap-body" class="textarea" style="min-height:130px;margin-bottom:8px;" placeholder="내용을 입력하거나 붙여넣으세요 (Markdown 지원 · 비공개 볼트에 바로 저장)..."></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <input id="cap-url" class="input" style="flex:1;min-width:160px;font-size:12px;" placeholder="원문 링크 URL (선택)" />
         <button type="button" class="ob-btn ob-btn--primary" onclick="window.JMOS.submitCaptureModal()">💾 J·MOS 볼트에 저장 →</button>
@@ -1890,6 +1877,8 @@
         }, `## 핵심 내용 · 내 매크로 해석\n${String(summary || '').trim() || cleanTitle}\n${url ? `\n- 원문: ${url}\n` : ''}`)
       : `# ${cleanTitle}\n\n${summary || ''}\n`;
 
+    const saved = await createNoteInVault(relPath, md, `feat(macro): clip ${cleanTitle} via J·MOS`);
+    if (!saved.synced && !saved.queued) return saved;
     const rec = {
       id: 'mc_' + Date.now(),
       title: cleanTitle,
@@ -1898,12 +1887,12 @@
       summary: String(summary || '').trim(),
       url: String(url || '').trim(),
       date: nowKstStr(),
-      vaultPath: relPath,
+      vaultPath: saved.path,
     };
     JSTATE.macroClips.unshift(rec);
     saveJsonLS(LS_KEYS.macroClips, JSTATE.macroClips);
-    await commitNoteToVaultOrQueue(relPath, md, `feat(macro): clip ${cleanTitle} via J·MOS`);
     if (v) v.renderAll();
+    return saved;
   }
 
   async function saveSaClipRecord({ ticker, title, source, stance, target, summary, url }) {
@@ -1927,6 +1916,8 @@
         }, `## ${cleanSym} 외부 분석 핵심 요약 (${source || 'Seeking Alpha'})\n${String(summary || '').trim() || cleanTitle}\n${url ? `\n- 원문: ${url}\n` : ''}`)
       : `# ${cleanSym} — ${cleanTitle}\n\n${summary || ''}\n`;
 
+    const saved = await createNoteInVault(relPath, md, `feat(stocks): clip ${cleanSym} analysis via J·MOS`);
+    if (!saved.synced && !saved.queued) return saved;
     JSTATE.saClips.unshift({
       id: 'sa_' + Date.now(),
       ticker: cleanSym,
@@ -1937,11 +1928,11 @@
       summary: String(summary || '').trim(),
       url: String(url || '').trim(),
       date: nowKstStr(),
-      vaultPath: relPath,
+      vaultPath: saved.path,
     });
     saveJsonLS(LS_KEYS.saClips, JSTATE.saClips);
-    await commitNoteToVaultOrQueue(relPath, md, `feat(stocks): clip ${cleanSym} analysis via J·MOS`);
     if (v) v.renderAll();
+    return saved;
   }
 
   // ---------- 6. Public J·MOS Controller API ----------
@@ -2114,20 +2105,27 @@
       const dcf = computeCustomDcf(sym, getSnapMap()[sym], JSTATE.detailCache[sym]);
       const relPath = `6. Resources/Stocks/${sym} — JMOS 리서치.md`;
       const v = V();
+      const myTarget = target || (dcf.myIv ? fmtPx(dcf.myIv) : '');
       const props = {
         entity: '종목리서치',
         ticker: sym,
         position: action,
-        my_target: target || (dcf.myIv ? fmtPx(dcf.myIv) : ''),
+        my_target: myTarget,
         dcf_growth_5y: dcf.g,
         dcf_wacc: dcf.wacc,
         thesis: thesis.slice(0, 140),
         updated: dt,
-        publish: isPub,
       };
-      const body = `## 1. QLD 대비 투자 가설 (${action})\n${thesis}\n\n## 2. 내 다모다란 DCF 가정\n- 목표 적정가: ${props.my_target || '—'}\n- 5년 성장률: ${dcf.g}% · WACC: ${dcf.wacc}% · 영구성장률: ${dcf.termG}%\n\n## 3. 가설 기각 조건 (Falsification)\n${falsif || '- (기입 예정)'}\n`;
-      const md = v && v.serializeFrontmatterJS ? v.serializeFrontmatterJS(props, body) : body;
-      await commitNoteToVaultOrQueue(relPath, md, `feat(research): update ${sym} J·MOS thesis`);
+      if (isPub) props.publish = true;
+      const entry = `## ${dt} 판단 (${action})\n\n### QLD 대비 투자 가설\n${thesis}\n\n### 내 다모다란 DCF 가정\n- 목표 적정가: ${myTarget || '—'}\n- 5년 성장률: ${dcf.g}% · WACC: ${dcf.wacc}% · 영구성장률: ${dcf.termG}%\n\n### 가설 기각 조건 (Falsification)\n${falsif || '- (기입 예정)'}\n`;
+      const msg = `feat(research): update ${sym} J·MOS thesis`;
+      if (v.getState().byPath[relPath]) {
+        // 새 판단을 맨 위에 쌓고 이전 판단과 직접 적은 글은 그대로 둔다
+        const res = await v.patchNoteProps(relPath, props, msg, (body) => `${entry}\n${body.replace(/^\s+/, '')}`);
+        reportSaveResult(res, relPath);
+      } else {
+        await createNoteInVault(relPath, v.serializeFrontmatterJS({ ...props, publish: isPub }, entry), msg);
+      }
     },
     submitCaptureModal: async () => {
       const m = JSTATE.captureMode;
@@ -2173,6 +2171,7 @@
       brandLogoHtml,
       renderSigIcon,
       commitNoteToVaultOrQueue,
+      createNoteInVault,
       saveMacroClipRecord,
       saveSaClipRecord,
       computeCustomDcf,

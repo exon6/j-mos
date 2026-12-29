@@ -1338,7 +1338,7 @@ table.ob-table tbody tr:hover td {
     right: 0;
     z-index: 90;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     height: 50px;
     background: var(--deep);
     border-top: var(--border-thick) solid var(--frame);
@@ -1444,6 +1444,7 @@ table.ob-table tbody tr:hover td {
   }
   .form-row {
     flex-direction: column;
+    flex-wrap: nowrap; /* 세로로 쌓을 때 줄바꿈이 켜져 있으면 다음 칸이 화면 밖 새 열로 밀린다 */
     gap: 8px;
   }
   .form-row > * {
@@ -2050,4 +2051,49 @@ table.ob-table tbody tr:hover td {
   }
 }
 
-
+/* ---------- 수집함 · 알림 · 볼트 사진 (v21) ---------- */
+.jmos-inbox-view .textarea,.jmos-inbox-view .input,.jmos-inbox-view .select{width:100%;font-size:14px;}
+.jmos-inbox-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0;}
+.jmos-inbox-chips .ob-chip{cursor:pointer;}
+.jmos-inbox-chips input[type="radio"]{margin:0 4px 0 0;}
+.jmos-inbox-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:10px;}
+.jmos-inbox-row > .input,.jmos-inbox-row > .select{flex:1 1 130px;width:auto;min-width:0;}
+.jmos-inbox-field{display:grid;grid-template-columns:minmax(96px,150px) 1fr;gap:8px;align-items:start;margin-top:8px;font-size:12.5px;}
+.jmos-inbox-field > span{padding-top:9px;color:var(--ink-2);}
+.jmos-inbox-field .textarea{min-height:40px;field-sizing:content;}
+.jmos-inbox-saved{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--divider);font-size:12.5px;}
+.jmos-inbox-photos{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;}
+.jmos-inbox-photos figure{position:relative;margin:0;}
+.jmos-inbox-photos img{width:92px;height:92px;object-fit:cover;border-radius:10px;display:block;}
+.jmos-inbox-photos button{position:absolute;top:4px;right:4px;}
+.jmos-decision{margin-top:10px;padding-top:10px;border-top:1px solid var(--divider);}
+.jmos-decision details{margin-top:10px;}
+.jmos-progress{height:6px;border-radius:4px;background:var(--divider);overflow:hidden;margin:8px 0 6px;}
+.jmos-progress > span{display:block;height:100%;background:var(--brand-bright,#7c3aed);}
+.jmos-bell{position:relative;}
+.jmos-bell__count{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px !important;background:#dc2626;color:#fff;font:700 10.5px/17px var(--font-mono,monospace);text-align:center;}
+.jmos-bell__count[hidden]{display:none;}
+.jmos-popover.jmos-alerts-panel{display:none;background:#0b0e1c;width:min(360px,calc(100vw - 24px));max-height:min(74vh,620px);overflow-y:auto;}
+.jmos-popover.jmos-alerts-panel.open{display:block;}
+[data-theme="light"] .jmos-popover.jmos-alerts-panel{background:#fff;}
+.jmos-alert{padding:10px 0;border-top:1px solid var(--divider);font-size:12.5px;}
+.jmos-alert:first-child{border-top:0;}
+.jmos-alert__head{display:flex;justify-content:space-between;gap:8px;align-items:center;}
+.jmos-alert.is-urgent .jmos-alert__head strong{color:var(--ink-1);}
+.jmos-alert ul{list-style:none;margin:6px 0;padding:0;}
+.jmos-alert li{padding:2px 0;overflow-wrap:anywhere;}
+.jmos-alert li span{color:var(--ink-3);}
+.jmos-alert__foot{display:flex;gap:6px;}
+.jmos-alert__settings{border-top:1px solid var(--divider);padding-top:10px;display:flex;flex-wrap:wrap;gap:6px;}
+.jmos-alert__settings p{margin:4px 0 0;font-size:11.5px;line-height:1.5;color:var(--ink-3);}
+.vault-img{margin:12px 0;}
+.vault-img img,.md-img{max-width:100%;height:auto;border-radius:10px;}
+.vault-img__wait{display:inline-block;padding:8px 12px;border:1px dashed var(--border);border-radius:8px;font-size:12px;color:var(--ink-3);}
+.md-check{list-style:none;margin-left:-1.2em;}
+.md-check.is-done > span{color:var(--ink-3);text-decoration:line-through;}
+.wikilink--missing{opacity:.65;border-bottom:1px dashed currentColor;}
+@media (max-width:640px){.jmos-inbox-field{grid-template-columns:1fr;gap:2px;}.jmos-inbox-field > span{padding-top:0;}}
+@media (max-width:640px){.jmos-pop-wrap:has(> .jmos-alerts-panel){position:static;}.jmos-popover.jmos-alerts-panel{left:12px;right:12px;width:auto;top:calc(100% + 4px);}}
+.ob-table .wikilink{word-break:keep-all;overflow-wrap:anywhere;}
+.ob-table td:not(:nth-child(1)):not(:nth-child(2)) .wikilink{white-space:nowrap;}
+@media (max-width:480px){body.sigma-v15-active header.jmos-nav{padding-inline:10px !important;gap:6px !important;}body.sigma-v15-active .ob-nav__actions.jmos-header-actions{gap:3px !important;}body.sigma-v15-active .ob-nav__actions.jmos-header-actions .ob-btn.ob-btn--sm{padding:0 6px !important;}}
