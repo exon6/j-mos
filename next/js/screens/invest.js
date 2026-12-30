@@ -43,6 +43,7 @@ function allocation(app) {
     <p><b>${a.name}.</b> ${a.note}</p></section>`;
 }
 
+const vixWord = (v) => (v === null ? '자료 없음' : v >= 25 ? '크게 흔들림' : v >= 20 ? '흔들림이 커짐' : '차분함');
 const tile = (label, value, note, values = []) => html`<li><span>${label}</span><b>${value}</b><small>${note}</small>${spark(values)}</li>`;
 
 function mood(app, more = '') {
@@ -54,10 +55,29 @@ function mood(app, more = '') {
   const credit = series('BAMLH0A0HYM2');
   return section('시장 상태', html`<ul class="tiles">
       ${tile('시장 점수', `${score.score}점`, `${score.mode}. ${score.range}`)}
-      ${tile('VIX (흔들림)', score.vix === null ? '-' : score.vix.toFixed(1), score.vix === null ? '자료 없음' : score.vix >= 25 ? '크게 흔들림' : score.vix >= 20 ? '흔들림이 커짐' : '차분함', m.market_proxies?.vix?.sparkline)}
+      ${tile('VIX (흔들림)', score.vix === null ? '-' : score.vix.toFixed(1), vixWord(score.vix), m.market_proxies?.vix?.sparkline)}
       ${tile('10년-2년 금리차', score.spread === null ? '-' : `${score.spread.toFixed(2)}%p`, score.spread === null ? '자료 없음' : score.spread < 0 ? '뒤집힘, 침체 경계' : '정상', curve?.sparkline)}
       ${credit ? tile('기업 신용 위험', `${credit.latest.toFixed(2)}%p`, credit.latest >= 5 ? '돈줄이 조여짐' : '안정', credit.sparkline) : ''}</ul>
     <details id="score-why"><summary>점수를 매긴 까닭</summary><ul class="plain-list"><li>시작 점수 60점</li>${score.why.map((w) => html`<li>${w.points > 0 ? '+' : ''}${w.points}점: ${w.text}</li>`)}</ul><p class="hint">정해 둔 규칙으로 더한 참고 점수입니다. 사고팔라는 신호가 아닙니다.</p></details>`, more);
+}
+
+/** 오늘 화면에 두는 짧은 요약: 시장 상태 세 칸과 눈여겨볼 내 종목 */
+export function glance(app, dated) {
+  if (!app.market || app.market.loading) return html`<p class="empty">시장 자료를 불러오는 중입니다.</p>`;
+  const score = marketScore(app.market, macroStances(app.vault));
+  const close = (app.market.qqq?.daily_1y || []).map((b) => Number(b.c)).filter((c) => c > 0);
+  const line = close.length >= 200 ? average(close, 200).at(-1) : null;
+  const gap = line ? (close.at(-1) / line - 1) * 100 : null;
+  const { held, watch } = myStocks(app.vault, localStorage);
+  const weight = (r) => r.tags.reduce((n, x) => n + x.weight, 0);
+  const notable = [...held, ...watch].map((t) => ({ t, q: quoteOf(app, t), tags: signals(quoteOf(app, t)) })).filter((r) => r.tags.length).sort((a, b) => weight(b) - weight(a));
+  const old = dated ? '' : stale(app);
+  return html`${score ? html`<ul class="tiles tiles--three">
+      ${tile('시장 점수', `${score.score}점`, score.mode)}
+      ${tile('VIX (흔들림)', score.vix === null ? '-' : score.vix.toFixed(1), vixWord(score.vix))}
+      ${tile('QQQ 추세', gap === null ? '-' : pct(gap), gap === null ? '자료 없음' : gap >= 0 ? '200일선 위' : '200일선 아래')}</ul>` : ''}
+    ${old ? html`<p class="hint">시장 자료가 ${koreanDate(old)}에 멈춰 있습니다.</p>` : ''}
+    ${notable.length ? html`<h3>살펴볼 종목</h3><ul class="list">${notable.slice(0, 3).map(({ t, q, tags }) => html`<li><a class="row" href="${stockHref(t)}"><span class="row__title">${nameOfTicker(t, q)}<small class="under">${tags.map((x) => x.label).join(', ')}</small></span><span class="row__meta">${pct(q.change_pct)}</span></a></li>`)}</ul>` : ''}`;
 }
 
 function trend(app) {

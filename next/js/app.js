@@ -77,7 +77,7 @@ function draw(entering) {
   current = next;
   typed = false;
   const view = screen.render(app, next.arg);
-  document.body.classList.toggle('is-wide', Boolean(screen.wide));
+  document.body.classList.toggle('is-wide', Boolean(view.wide ?? screen.wide));
   $('title').textContent = view.title;
   document.title = `${view.title} - J·MOS`;
   $('lead').textContent = view.lead || '';
@@ -95,13 +95,17 @@ function draw(entering) {
 
 // 볼트가 바뀌면 다시 그린다. 글을 쓰는 화면은 건드리지 않는다.
 let waiting = false;
+let missed = false; // 쓰는 중이라 미룬 그리기가 있다
+// 초안이 남는 칸(data-kept)은 그 안에 있거나 저장하는 동안만 다시 그리지 않는다
+const writing = () => Boolean(main.querySelector('[data-kept][data-busy]') || document.activeElement?.closest('[data-kept]'));
 let typed = false; // 저장하지 않은 입력칸이 있다
 function schedule() {
   if (waiting) return;
   waiting = true;
   queueMicrotask(() => {
     waiting = false;
-    if (SCREENS[current.name]?.still || typed || !current.name) drawStatus(); else draw(false);
+    missed = SCREENS[current.name]?.still || typed || !current.name || writing();
+    if (missed) drawStatus(); else draw(false);
   });
 }
 
@@ -151,9 +155,10 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('input', (e) => {
   if (!main.contains(e.target)) return;
-  if (e.target.form) typed = true;
+  if (e.target.form && !e.target.closest('[data-kept]')) typed = true;
   SCREENS[current.name].input?.(app, e.target);
 });
+main.addEventListener('focusout', () => setTimeout(() => { if (missed) schedule(); }, 400)); // 누르던 단추가 사라지지 않게 조금 기다린다
 document.addEventListener('change', (e) => {
   if (e.target.matches('select[data-act], input[type=date][data-act], input[type=time][data-act], input[type=file][data-act]')) run(e.target.dataset.act, e.target, e);
 });
@@ -178,7 +183,7 @@ const shared = {
 /** 저장 결과를 세 가지 말로만 알린다. okText가 null이면 잘 됐을 때 조용하다. */
 async function save(promise, okText = '저장했습니다.') {
   const result = await promise;
-  if (result.state === 'saved') { if (okText) toast(okText); }
+  if (result.state === 'saved') { if (okText) toast(okText); else if ($('toast').classList.contains('is-bad')) $('toast').hidden = true; }
   else if (result.state === 'kept') toast(app.connected ? `이 기기에 보관했습니다. ${result.message || ''}` : '이 기기에 보관했습니다. 연결하면 볼트에 저장됩니다.');
   else await settle(result);
   return result;

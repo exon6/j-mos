@@ -87,3 +87,10 @@ test('화면 글자를 다듬는다', () => {
   assert.equal(nameOf({ name: '2026-03-04' }), '2026-03-04');
   assert.deepEqual(['할 일', '생각', '메모', '일정'].map(withRo), ['할 일로', '생각으로', '메모로', '일정으로']);
 });
+
+test('이번 주 습관은 월요일부터 오늘까지만 센다', () => {
+  const on = { entity: '저널', habit_운동: true };
+  const vault = vaultOf({ '1. Daily Note/2026-03-01.md': [on], '1. Daily Note/2026-03-02.md': [on], '1. Daily Note/2026-03-04.md': [on], '1. Daily Note/2026-03-05.md': [on] });
+  const [exercise, fasting] = rec.habitWeek(vault, DAY);
+  assert.deepEqual([exercise.kept, exercise.days, fasting.kept], [2, 3, 0]);
+});

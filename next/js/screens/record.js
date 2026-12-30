@@ -1,7 +1,7 @@
 import * as fm from '../core/frontmatter.js';
 import { HABITS, JOURNAL, KINDS, WEEKLY, appendTo, boxNames, buildLink, buildRecord, calendarLink, dailyPath, findReference, parseWhen, readClipping, readWeekly, referenceEntry, saveDaily, saveWeekly, suggestKind, weekDue, weeklyPath } from '../core/records.js';
 import { addDays, baseName, bytesToBase64, clock, isoWeek, koreanDate, titleFrom, today, withRo } from '../core/util.js';
-import { field, html, list, noteRow, options, row, section } from '../html.js';
+import { field, html, list, noteHref, noteRow, options, row, section } from '../html.js';
 import { shrink } from '../images.js';
 
 export const still = true; // 쓰는 중에는 저절로 다시 그리지 않는다
@@ -34,33 +34,39 @@ function preview() {
   return `${withRo(kindLabel(r.kind))} 저장${r.date ? ` · ${koreanDate(r.date)}${r.time ? ` ${r.time}` : ''}` : ''}`;
 }
 
-export function render(app, arg) {
-  const page = PAGES[arg];
-  if (page) return { back: true, ...page(app) };
+/** 적는 칸. 오늘 화면과 기록 화면이 같은 초안을 쓴다. */
+export function memoForm(app, { rows = 5, compact = false } = {}) {
   const d = draft();
-  const r = reading();
-  const recent = app.vault.list((n) => String(n.props.source || '').startsWith('J·MOS') || n.top === '0. Inbox')
-    .sort((a, b) => String(b.props.captured || b.ctime).localeCompare(String(a.props.captured || a.ctime))).slice(0, 5);
-  return {
-    title: '기록',
-    body: html`
-      <form data-act="save" class="stack">
+  return html`<form data-act="save" data-kept class="stack ${compact ? 'quick' : ''}">
         <label class="sr" for="memo">기록 내용</label>
-        <textarea id="memo" name="text" rows="5" placeholder="떠오른 것, 할 일, 약속을 그대로 적으세요">${d.text || ''}</textarea>
+        <textarea id="memo" name="text" rows="${rows}" placeholder="떠오른 것, 할 일, 약속을 그대로 적으세요">${d.text || ''}</textarea>
         <p class="hint" id="preview" aria-live="polite">${preview()}</p>
         <details id="detail" ${d.kind || d.date || d.time || d.box ? html`open` : ''}><summary>종류와 날짜 바꾸기</summary><div class="grid">
           ${field('종류', html`<select name="kind">${options([['', '자동 추천'], ...Object.keys(KINDS).map((k) => [k, kindLabel(k)])], d.kind || '')}</select>`)}
-          ${field('박스', html`<select name="box">${options([['', '없음'], ...boxNames(app.vault).map((b) => [b, b])], r.box)}</select>`)}
+          ${field('박스', html`<select name="box">${options([['', '없음'], ...boxNames(app.vault).map((b) => [b, b])], d.box || '')}</select>`)}
           ${field('날짜', html`<input type="date" name="date" value="${d.date || ''}">`)}
           ${field('시각', html`<input type="time" name="time" value="${d.time || ''}">`)}</div></details>
         <button type="submit" class="primary">저장</button>
-      </form>
-      ${last ? html`<p class="notice">${last.text} <a href="#note/${last.path.split('/').map(encodeURIComponent).join('/')}">열기</a>${last.calendar ? html` · <a href="${last.calendar}" target="_blank" rel="noopener noreferrer">구글 캘린더에 추가</a>` : ''}</p>` : ''}
+      </form>${savedNote()}`;
+}
+
+/** 방금 저장한 기록. 저장한 화면에서 2분 동안만 보인다. */
+const savedNote = () => (last && last.at === screenNow() && Date.now() - last.when < 120000 ? html`<p class="notice saved">${last.text} <a href="${noteHref(last.path)}">열기</a>${last.calendar ? html` · <a href="${last.calendar}" target="_blank" rel="noopener noreferrer">구글 캘린더에 추가</a>` : ''}</p>` : '');
+const screenNow = () => (['', 'today'].includes(location.hash.slice(1)) ? 'today' : 'record');
+
+export function render(app, arg) {
+  const page = PAGES[arg];
+  if (page) return { back: true, ...page(app) };
+  const recent = app.vault.list((n) => String(n.props.source || '').startsWith('J·MOS') || n.top === '0. Inbox')
+    .sort((a, b) => String(b.props.captured || b.ctime).localeCompare(String(a.props.captured || a.ctime))).slice(0, 5);
+  return {
+    title: '기록', wide: true,
+    body: html`<div class="cols"><div>${memoForm(app)}</div><div>
       ${section('다른 방법', list([
         row({ title: '사진·책 메모', href: '#record/photo' }), row({ title: '링크와 웹 글', href: '#record/link' }),
         row({ title: '오늘 저널', href: '#record/journal' }), row({ title: '주간 회고', href: '#record/weekly' }), row({ title: 'MD 파일 올리기', href: '#record/file' }),
       ], ''))}
-      ${section('최근 기록', list(recent.map((n) => noteRow(n, String(n.props.captured || n.ctime || '').slice(5, 10).replace('-', '/'))), '아직 기록이 없습니다.'))}`,
+      ${section('최근 기록', list(recent.map((n) => noteRow(n, String(n.props.captured || n.ctime || '').slice(5, 10).replace('-', '/'))), '아직 기록이 없습니다.'))}</div></div>`,
   };
 }
 
@@ -153,8 +159,8 @@ const placeOf = (r) => (r.state === 'saved' ? '저장했습니다' : '이 기기
 async function finish(app, promise, keys, extra = {}) {
   const result = await app.save(promise, null);
   clear(...keys);
-  last = { path: result.path, text: `${placeOf(result)}: ${baseName(result.path)}`, ...extra };
-  if (location.hash.slice(1) === 'record') app.redraw(); else app.go('#record');
+  last = { path: result.path, text: `${placeOf(result)}: ${baseName(result.path)}`, at: screenNow(), when: Date.now(), ...extra };
+  if (['', 'today', 'record'].includes(location.hash.slice(1))) app.redraw(); else app.go('#record');
 }
 
 export const actions = {

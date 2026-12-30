@@ -40,14 +40,15 @@ export function render(app, arg) {
   }
   const recent = app.vault.list((n) => !/^[79]\. /.test(n.top)).sort((a, b) => String(b.mtime).localeCompare(String(a.mtime))).slice(0, 6);
   return {
-    title: '찾기',
+    title: '찾기', wide: true,
     body: html`
       <label class="sr" for="q">노트 찾기</label><input id="q" type="search" value="${query}" placeholder="제목, 본문, 종목 이름" autocomplete="off" enterkeyhint="search">
       <div id="found">${query.trim() ? results(app) : ''}</div>
-      <div id="browse" ${query.trim() ? html`hidden` : ''}>
+      <div id="browse" ${query.trim() ? html`hidden` : ''}><div class="cols"><div>
         ${section('최근 노트', list(recent.map((n) => noteRow(n, String(n.mtime || '').slice(5).replace('-', '/'))), '노트가 없습니다.'), html`<button type="button" class="plain" data-act="create">새 노트</button>`)}
+        </div><div>
         ${section('모아 보기', html`<div class="links">${COLLECTIONS.map(([id, label]) => html`<a href="#view/${id}">${label}</a>`)}</div>`)}
-        ${section('폴더', list([...kids(app, '').map(folderRow), app.connected && row({ title: '휴지통', href: '#find/.trash' })].filter(Boolean), '폴더가 없습니다.'))}
+        ${section('폴더', list([...kids(app, '').map(folderRow), app.connected && row({ title: '휴지통', href: '#find/.trash' })].filter(Boolean), '폴더가 없습니다.'))}</div></div>
       </div>`,
   };
 }

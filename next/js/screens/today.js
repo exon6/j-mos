@@ -1,7 +1,13 @@
 import { allocate, allocationLine, readPlan } from '../core/invest.js';
-import { HABITS, dailyPath, growing, misplaced, projectsDue, saveDaily, stocksDue, todayTasks, tradesDue, unsorted, weekDue, weekWritten } from '../core/records.js';
+import { HABITS, dailyPath, growing, habitWeek, misplaced, projectsDue, saveDaily, stocksDue, todayTasks, tradesDue, unsorted, weekDue, weekWritten } from '../core/records.js';
 import { daysBetween, isEmpty, koreanDate, today } from '../core/util.js';
+import { garden, revisit, seenDays } from '../core/thoughts.js';
 import { field, html, list, nameOf, noteHref, row, section, taskRow } from '../html.js';
+import { glance } from './invest.js';
+import * as record from './record.js';
+import { thinkHref } from './thoughts.js';
+
+export const wide = true;
 
 const SHOW = 5;
 const count = (n) => `${n}건`;
@@ -37,24 +43,36 @@ export function render(app) {
     tradesDue(vault, now).length && row({ title: '복기할 매매', meta: count(tradesDue(vault, now).length), href: '#invest' }),
     growing(vault).length && row({ title: '다듬는 중인 생각', meta: count(growing(vault).length), href: '#sort' }),
   ].filter(Boolean);
+  const idea = revisit(garden(vault), new Set(), now);
+  const unseen = idea && seenDays(idea, now);
+  const invest = investLine(app);
+  const kept = habitWeek(vault, now);
   const readonly = app.link.state === 'public' || app.link.state === 'none';
 
   return {
     title: koreanDate(now),
-    body: html`
+    body: html`<div class="cols"><div>
       <button type="button" class="focus" id="one" data-act="oneThing"><small>오늘의 한 가지</small>${isEmpty(daily.one_thing) ? '정하기' : daily.one_thing}</button>
+      ${record.memoForm(app, { rows: 1, compact: true })}
       ${section('할 일', html`${list(shown.slice(0, SHOW), readonly ? '볼트에 연결하면 할 일이 보입니다.' : app.link.state === 'loading' ? '불러오는 중입니다.' : '오늘 할 일이 없습니다.')}
         ${shown.length > SHOW ? html`<details id="more-tasks"><summary>${shown.length - SHOW}건 더 보기</summary>${list(shown.slice(SHOW), '')}</details>` : ''}
         ${tasks.done.length ? html`<details id="done-tasks"><summary>오늘 끝낸 일 ${tasks.done.length}건</summary>${list(tasks.done.map((n) => taskRow(n)), '')}</details>` : ''}`, html`<a class="more" href="#view/tasks">전체 보기</a>`)}
-      ${section('습관', html`<div class="toggles">${HABITS.map(([key, label]) => html`<label class="toggle"><input type="checkbox" id="${key}" data-act="habit" data-arg="${key}" ${daily[key] === true ? html`checked` : ''}><span>${label}</span></label>`)}</div>`)}
-      ${section('투자', html`<ul class="list"><li><a class="row row--wrap" href="#invest"><span class="row__title">${investLine(app)}</span></a></li></ul>`)}
-      ${checks.length ? section('확인할 것', list(checks, '')) : ''}`,
+      ${tasks.soon.length ? section('앞으로 7일', list(tasks.soon.slice(0, SHOW).map((n) => taskRow(n, `${koreanDate(n.props.do_date)}${n.props.planned_time ? ` ${n.props.planned_time}` : ''}`)), '')) : ''}
+      </div><div>
+      ${section('습관', html`<div class="toggles">${HABITS.map(([key, label]) => html`<label class="toggle"><input type="checkbox" id="${key}" data-act="habit" data-arg="${key}" ${daily[key] === true ? html`checked` : ''}><span>${label}</span></label>`)}</div>
+        <p class="hint week">이번 주 ${kept[0].days}일 가운데 ${kept.map((h) => `${h.label} ${h.kept}일`).join(', ')}</p>`)}
+      ${section('투자', html`<ul class="list"><li><a class="row row--wrap" href="#invest"><span class="row__title">${invest}</span></a></li></ul>${glance(app, invest.includes('기준'))}`)}
+      ${checks.length ? section('확인할 것', list(checks, '')) : ''}
+      ${idea ? section('다시 볼 생각', list([row({ title: nameOf(idea), meta: unseen === null ? '처음' : `${unseen}일 전`, href: thinkHref(idea.path) })], '')) : ''}</div></div>`,
   };
 }
 
 export const ready = (app) => { app.loadMarket(); };
 
+export const { input } = record;
+
 export const actions = {
+  save: record.actions.save,
   async oneThing(app) {
     const now = today();
     const value = app.vault.get(dailyPath(now))?.props.one_thing || '';

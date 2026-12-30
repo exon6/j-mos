@@ -227,6 +227,11 @@ export function consultNote(name, answer) {
 
 export const JOURNAL = [['one_thing', '오늘의 한 가지'], ['learned', '배운 것'], ['win', '해낸 것'], ['miss', '놓친 것'], ['tomorrow', '내일 바꿀 것']];
 export const HABITS = [['habit_운동', '운동'], ['habit_저녁금식', '저녁 금식'], ['habit_공부', '공부']];
+/** 이번 주 월요일부터 오늘까지 습관마다 지킨 날 수 */
+export function habitWeek(vault, base = today()) {
+  const days = Array.from({ length: weekday(base) }, (_, i) => vault.get(dailyPath(addDays(base, -i)))?.props || {});
+  return HABITS.map(([key, label]) => ({ key, label, kept: days.filter((p) => p[key] === true).length, days: days.length }));
+}
 export const WEEKLY = [
   ['best', '이번 주 가장 큰 성과는?'],
   ['gap', '계획과 실제가 가장 달랐던 곳은?'],

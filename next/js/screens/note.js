@@ -23,20 +23,22 @@ export function render(app, path) {
   const p = note.props;
   const props = Object.entries(p).filter(([k, v]) => !HIDDEN.has(k) && !k.startsWith('habit_') && !isEmpty(v) && !(isTaskNote(note) && ['type', 'do_date', 'planned_time'].includes(k)));
   const back = vault.backlinks(note);
-  return {
-    title: nameOf(note), lead: note.folder.replace(/\//g, ' / '), back: true,
-    body: html`
-      ${isOriginal(path) ? html`<p class="hint">클리핑 원본이라 고치지 않습니다.</p>` : html`<div class="actions"><a class="button primary" href="#edit/${path.split('/').map(encodeURIComponent).join('/')}">편집</a>${quick(note)}<button type="button" class="plain" data-act="more" data-arg="${path}">더보기</button></div>`}
-      ${isTaskNote(note) ? html`<div class="grid task">
+  const hasSide = isTaskNote(note) || props.length > 0;
+  const side = html`${isTaskNote(note) ? html`<div class="grid task">
         <label class="inline"><input type="checkbox" id="task-done" data-act="toggleTask" data-arg="${path}" ${p.done === true ? html`checked` : ''}> 끝냄</label>
         ${field('구분', html`<select id="task-type" data-act="setProp" data-arg="type">${options([...new Set([p.type || '일반', ...TASK_TYPES, '일정'])].map((t) => [t, t]), p.type || '일반')}</select>`)}
         ${field('날짜', html`<input id="task-date" type="date" value="${day(p.do_date)}" data-act="setProp" data-arg="do_date">`)}
         ${field('시각', html`<input id="task-time" type="time" value="${p.planned_time || ''}" data-act="setProp" data-arg="planned_time">`)}</div>` : ''}
       ${props.length ? propList(vault, props.slice(0, 3)) : ''}
-      ${props.length > 3 ? html`<details id="props"><summary>속성 ${props.length - 3}개 더 보기</summary>${propList(vault, props.slice(3))}</details>` : ''}
-      <div class="prose">${rendered(note.body, vault, note)}</div>
+      ${props.length > 3 ? html`<details id="props"><summary>속성 ${props.length - 3}개 더 보기</summary>${propList(vault, props.slice(3))}</details>` : ''}`;
+  const text = html`<div class="prose">${rendered(note.body, vault, note)}</div>
       ${note.truncated ? html`<p class="hint">${app.connected ? '나머지를 불러오는 중입니다.' : '앞부분만 보입니다. 볼트에 연결하면 전체가 보입니다.'}</p>` : ''}
-      ${back.length ? section(`이 노트를 가리키는 노트 ${back.length}`, list(back.map((n) => noteRow(n, linkNames(n.props.box)[0] || n.folder.split('/').pop())), '')) : ''}`,
+      ${back.length ? section(`이 노트를 가리키는 노트 ${back.length}`, list(back.map((n) => noteRow(n, linkNames(n.props.box)[0] || n.folder.split('/').pop())), '')) : ''}`;
+  return {
+    title: nameOf(note), lead: note.folder.replace(/\//g, ' / '), back: true, wide: true,
+    body: html`
+      ${isOriginal(path) ? html`<p class="hint">클리핑 원본이라 고치지 않습니다.</p>` : html`<div class="actions"><a class="button primary" href="#edit/${path.split('/').map(encodeURIComponent).join('/')}">편집</a>${quick(note)}<button type="button" class="plain" data-act="more" data-arg="${path}">더보기</button></div>`}
+      ${hasSide ? html`<div class="cols cols--note"><div>${side}</div><div>${text}</div></div>` : text}`,
   };
 }
 
