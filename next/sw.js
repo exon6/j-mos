@@ -1,11 +1,11 @@
 // 인터넷이 없어도 앱이 열리게 한다. 연결돼 있으면 늘 최신 파일을 쓴다.
-const CACHE = 'jmos-next-1';
+const CACHE = 'jmos-next-2';
 const FILES = [
   './', './app.css', './manifest.webmanifest',
-  './js/app.js', './js/cache.js', './js/html.js', './js/images.js', './js/markdown.js',
-  './js/core/frontmatter.js', './js/core/github.js', './js/core/invest.js', './js/core/queue.js', './js/core/records.js', './js/core/util.js', './js/core/vault.js', './js/core/views.js',
-  './js/screens/find.js', './js/screens/invest.js', './js/screens/note.js', './js/screens/record.js', './js/screens/settings.js', './js/screens/sort.js', './js/screens/today.js',
-  '../theme/nebula-engine.js', '../data/jmos-backtest.json',
+  './js/app.js', './js/charts.js', './js/cache.js', './js/html.js', './js/images.js', './js/markdown.js',
+  './js/core/dcf.js', './js/core/frontmatter.js', './js/core/github.js', './js/core/invest.js', './js/core/market.js', './js/core/queue.js', './js/core/records.js', './js/core/util.js', './js/core/vault.js', './js/core/views.js',
+  './js/screens/find.js', './js/screens/invest.js', './js/screens/note.js', './js/screens/record.js', './js/screens/settings.js', './js/screens/sort.js', './js/screens/stock.js', './js/screens/today.js',
+  '../theme/nebula-engine.js', '../data/jmos-backtest.json', '../data/earnings-series.json',
 ];
 
 self.addEventListener('install', (e) => {

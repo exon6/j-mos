@@ -1,6 +1,6 @@
 // 오늘의 지수 배분 계산. 화면이 매수·매도를 대신 정하지 않고, 정해 둔 규칙을 오늘 숫자에 적용해 보여 준다.
 
-const TRUTHLINE = 'https://exon6.github.io/truthline/data';
+export const TRUTHLINE = 'https://exon6.github.io/truthline/data';
 const WORKER = 'https://truthline-proxy.666yuel.workers.dev';
 const PLAN_KEY = 'jmos_v18_portfolio_v1';
 export const CODES = ['QQQ', 'QLD', 'TQQQ', 'SGOV'];
@@ -23,7 +23,7 @@ export function writePlan(storage, { daily, strategy }) {
   storage.setItem(PLAN_KEY, JSON.stringify({ ...old, dailyIndexKrw: daily, strategy }));
 }
 
-async function json(url) {
+export async function getJson(url) {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     return res.ok ? await res.json() : null;
@@ -35,13 +35,13 @@ async function json(url) {
 /** 시장 데이터. 못 받은 것은 null로 두고 화면에 기준일을 밝힌다. */
 export async function loadMarket(backtestUrl) {
   const [snapshot, macro, futures, qqq, backtest] = await Promise.all([
-    json(`${TRUTHLINE}/market_snapshot.json`), json(`${TRUTHLINE}/macro.json`), json(`${TRUTHLINE}/futures_macro.json`), json(`${TRUTHLINE}/tickers/QQQ.json`), json(backtestUrl),
+    getJson(`${TRUTHLINE}/market_snapshot.json`), getJson(`${TRUTHLINE}/macro.json`), getJson(`${TRUTHLINE}/futures_macro.json`), getJson(`${TRUTHLINE}/tickers/QQQ.json`), getJson(backtestUrl),
   ]);
   const market = { snapshot, macro, futures, qqq, backtest, quotes: {} };
-  for (const t of snapshot?.tickers || []) market.quotes[t.ticker] = t;
+  for (const t of [...(snapshot?.benchmarks || []), ...(snapshot?.tickers || [])]) market.quotes[t.ticker] = t;
   return market;
 }
-export const loadQuote = async (ticker) => { const q = await json(`${WORKER}/api/quote?ticker=${encodeURIComponent(ticker)}`); return q?.ok ? q : null; };
+export const loadQuote = async (ticker) => { const q = await getJson(`${WORKER}/api/quote?ticker=${encodeURIComponent(ticker)}`); return q?.ok ? q : null; };
 
 export function vixOf({ macro, futures }) {
   const isVix = (a) => /VIX/i.test(`${a.symbol || ''} ${a.ticker || ''} ${a.name || ''}`);
@@ -114,4 +114,25 @@ export function valuations(vault) {
     margin: Number(n.props.mos_pct) || 0, chance: Number(n.props.prob_undervalued) || 0,
     updated: String(n.props.updated || n.mtime || '').slice(0, 10),
   })).sort((a, b) => b.margin - a.margin);
+}
+
+/** 투자 화면에서만 쓰는 뉴스와 일정 */
+export async function loadExtras() {
+  const [news, calendar] = await Promise.all([getJson(`${TRUTHLINE}/news_feed.json`), getJson(`${TRUTHLINE}/calendar.json`)]);
+  return { news, calendar };
+}
+
+const HOLD_KEYS = [...CODES];
+export function readHoldings(storage) {
+  try { const h = JSON.parse(storage.getItem(PLAN_KEY) || '{}')?.holdings || {}; return HOLD_KEYS.map((k) => Number(h[k]) || 0); } catch (_) { return [0, 0, 0, 0]; }
+}
+export function writeHoldings(storage, amounts) {
+  let old = {};
+  try { old = JSON.parse(storage.getItem(PLAN_KEY) || '{}') || {}; } catch (_) { /* 새로 적는다 */ }
+  storage.setItem(PLAN_KEY, JSON.stringify({ ...old, holdings: { ...old.holdings, ...Object.fromEntries(HOLD_KEYS.map((k, i) => [k, amounts[i]])) } }));
+}
+/** 보유 비중 규칙에 맞추려면 무엇을 얼마나 사고팔아야 하는지. 합은 늘 0이다. */
+export function rebalance(amounts, target) {
+  const total = amounts.reduce((a, b) => a + b, 0);
+  return total > 0 && target ? amounts.map((now, i) => ({ code: CODES[i], now, target: total * target[i], change: total * target[i] - now })) : null;
 }

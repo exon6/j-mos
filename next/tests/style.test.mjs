@@ -22,8 +22,8 @@ test('색과 글자 크기는 맨 위에서만 정한다', () => {
 test('쓰지 않는 클래스를 남기지 않는다', () => {
   const used = ['index.html', ...scripts].map(read).join('\n');
   const names = new Set([...rules.matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1]));
-  // 투자 막대 색은 종목 이름으로 만든다
-  assert.deepEqual([...names].filter((n) => !used.includes(n) && !/^is-(qqq|qld|tqqq|sgov)$/.test(n)), []);
+  // 투자 막대와 그래프 색은 이름을 이어 붙여 만든다
+  assert.deepEqual([...names].filter((n) => !used.includes(n) && !/^(is-(qqq|qld|tqqq|sgov)|tone-(c\d|quiet))$/.test(n)), []);
 });
 
 test('오프라인용 목록에 모든 파일이 있다', () => {
