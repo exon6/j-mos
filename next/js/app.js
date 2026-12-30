@@ -55,6 +55,19 @@ function route() {
   return { name: SCREENS[name] ? name : 'today', arg: rest.map(decodeURIComponent).join('/') };
 }
 
+// 띄워 둔 트레이딩뷰는 자리를 옮기면 처음부터 다시 불러온다. 같은 화면이면 그대로 두고 앞뒤만 바꾼다.
+function paint(content, same) {
+  const kept = same ? [...main.children].find((el) => el.querySelector('[data-tv] iframe')) : null;
+  const next = document.createElement('template');
+  next.innerHTML = String(content);
+  const spot = kept && [...next.content.children].find((el) => el.querySelector('[data-tv]'));
+  if (!spot) { main.replaceChildren(next.content); return; }
+  for (const node of [...main.childNodes]) if (node !== kept) node.remove();
+  const nodes = [...next.content.childNodes];
+  kept.before(...nodes.slice(0, nodes.indexOf(spot)));
+  kept.after(...nodes.slice(nodes.indexOf(spot) + 1));
+}
+
 function draw(entering) {
   const next = route();
   const screen = SCREENS[next.name];
@@ -69,7 +82,7 @@ function draw(entering) {
   document.title = `${view.title} - J·MOS`;
   $('lead').textContent = view.lead || '';
   $('back').hidden = !view.back;
-  main.innerHTML = String(html`${linkNotice()}${view.body}`);
+  paint(html`${linkNotice()}${view.body}`, same);
   open.forEach((id) => { const d = $(id); if (d) d.open = true; });
   if (focus) $(focus)?.focus({ preventScroll: true });
   if (!same) scrollTo(0, 0);

@@ -155,6 +155,25 @@ document.addEventListener('toggle', (e) => {
   e.target.querySelector('.scroll').innerHTML = String(html`<table><thead><tr><th></th>${series.map((s) => html`<th>${s.name}</th>`)}</tr></thead><tbody>${x.map((n, i) => html`<tr><td>${full?.[i] || n}</td>${series.map((s) => html`<td>${known(s.values[i]) ? format(s.values[i]) : '-'}</td>`)}</tr>`).reverse()}</tbody></table>`);
 }, true);
 
+/** 트레이딩뷰 차트 자리. 종목 이름만 보내고 내 기록은 보내지 않는다. */
+export const tradingView = (ticker) => html`<div class="tv" data-tv="${ticker}"><p class="empty">트레이딩뷰 차트를 불러오는 중입니다.</p></div>
+  <p class="hint"><a href="${tradingViewLink(ticker)}" target="_blank" rel="noopener noreferrer">트레이딩뷰에서 크게 보기</a></p>`;
+export const tradingViewSymbol = (ticker) => ({ 'BTC-USD': 'BTCUSD' }[ticker] || ticker.replace('-', '.'));
+const tradingViewLink = (ticker) => `https://kr.tradingview.com/chart/?symbol=${encodeURIComponent(tradingViewSymbol(ticker))}`;
+
+export function drawTradingView(root) {
+  const box = root.querySelector('[data-tv]');
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  if (!box || box.querySelector('iframe')?.dataset.look === theme) return;
+  const settings = { symbol: tradingViewSymbol(box.dataset.tv), interval: 'D', range: '12M', timezone: 'Asia/Seoul', theme, style: '1', locale: 'kr', allow_symbol_change: false, save_image: false, calendar: false, hide_side_toolbar: true, width: '100%', height: '100%', support_host: 'https://www.tradingview.com' };
+  const frame = document.createElement('iframe');
+  frame.title = `${box.dataset.tv} 트레이딩뷰 차트`;
+  frame.dataset.look = theme;
+  frame.allowFullscreen = true;
+  frame.src = `https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=kr#${encodeURIComponent(JSON.stringify(settings))}`;
+  box.replaceChildren(frame);
+}
+
 /** 숫자 옆에 두는 작은 추세선 */
 export function spark(values) {
   const v = values.filter(known);

@@ -4,7 +4,7 @@ import { valuations } from '../core/invest.js';
 import { average, myStocks, nameOfTicker, optionNotes, setFollow, signals, stockDetail, stockNews, tickerOf } from '../core/market.js';
 import { addDays, day, daysBetween, koreanDate, today } from '../core/util.js';
 import { notePath } from '../core/vault.js';
-import { chart, drawCharts, ranges } from '../charts.js';
+import { chart, drawCharts, drawTradingView, ranges, tradingView } from '../charts.js';
 import { field, html, list, noteRow, options, section } from '../html.js';
 import { newsList, pct, usd } from './invest.js';
 
@@ -38,10 +38,11 @@ export function render(app, arg) {
   const vaultPart = html`${review ? section('점검', html`<p>${day(review.props.next_review) ? (daysBetween(today(), review.props.next_review) > 0 ? html`<span class="is-late">점검일이 ${daysBetween(today(), review.props.next_review)}일 지났습니다.</span>` : `다음 점검은 ${koreanDate(day(review.props.next_review))}입니다.`) : '점검일이 없습니다.'}</p>${review.props.question ? html`<p><b>${review.props.question}</b></p>` : ''}<div class="actions"><button type="button" data-act="reviewed" data-arg="${review.path}">점검 완료</button></div>`) : ''}
     ${section('내 노트', html`${list(notes.slice(0, 5).map((n) => noteRow(n, n.folder.split('/').pop().replace(/^\d+[._ ]*/, ''))), '이 종목으로 적은 노트가 없습니다.')}${notes.length > 5 ? html`<details id="more-notes"><summary>${notes.length - 5}건 더 보기</summary>${list(notes.slice(5).map((n) => noteRow(n)), '')}</details>` : ''}`)}`;
   if (d === undefined) return { ...back, body: html`${top}<p class="empty">자세한 자료를 불러오는 중입니다.</p>` };
-  if (!d) return { ...back, body: html`${top}<p class="notice">이 종목의 시장 자료를 받지 못했습니다. 상장하지 않았거나 자료에 없는 종목일 수 있습니다.</p>${vaultPart}` };
+  const graph = section('차트', tradingView(ticker));
+  if (!d) return { ...back, body: html`${top}${graph}<p class="notice">이 종목의 시장 자료를 받지 못했습니다. 상장하지 않았거나 자료에 없는 종목일 수 있습니다.</p>${vaultPart}` };
   return {
     ...back,
-    body: html`${top}<div class="cols"><div>${prices(d)}${worth(app, d, ticker, price)}${quarters(app, d, ticker)}${news(d, ticker)}</div>
+    body: html`${top}${graph}<div class="cols"><div>${prices(d)}${worth(app, d, ticker, price)}${quarters(app, d, ticker)}${news(d, ticker)}</div>
       <div>${vaultPart}${numbers(d, row)}${broken(d)}${earnings(d)}${opts(d)}${street(d)}${insiders(d)}</div></div>`,
   };
 }
@@ -54,12 +55,12 @@ function prices(d) {
   const bars = cut(all);
   const o = d.sigma_gex;
   const from = o?.opex_anchor_date ? Math.max(0, bars.findIndex((b) => b.d >= o.opex_anchor_date)) : Math.max(0, bars.length - 20);
-  return section('가격', html`<div class="links picks">${[[63, '3개월'], [126, '6개월'], [252, '1년']].map(([n, label]) => html`<button type="button" class="pick" data-act="span" data-arg="${n}" aria-pressed="${n === span ? 'true' : 'false'}">${label}</button>`)}</div>
+  return section('200일선과 예상 범위', html`<div class="links picks">${[[63, '3개월'], [126, '6개월'], [252, '1년']].map(([n, label]) => html`<button type="button" class="pick" data-act="span" data-arg="${n}" aria-pressed="${n === span ? 'true' : 'false'}">${label}</button>`)}</div>
     ${chart('price', { label: `${d.ticker} 가격`, x: bars.map((b) => b.d.slice(5).replace('-', '/')), full: bars.map((b) => b.d), format: usd, axis: (v) => `$${v >= 10 ? Math.round(v) : v.toFixed(1)}`, height: 260,
       series: [{ name: '종가', values: cut(close), tone: 'main' }, { name: '20일선', values: cut(average(close, 20)), tone: 'c3' }, { name: '200일선', values: cut(average(close, 200)), tone: 'c2' }],
       band: o?.upper_1s && o?.lower_1s ? { low: o.lower_1s, high: o.upper_1s, name: '이번 달 예상 범위', from } : null,
       lines: o?.earnings_anchor_price ? [{ name: '실적일 종가', value: o.earnings_anchor_price }] : [] })}
-    ${o?.upper_1s ? html`<p class="hint">예상 범위 ${usd(o.lower_1s)}~${usd(o.upper_1s)}는 옵션 가격에서 읽은 값입니다. 그 안에 머물 가능성이 셋 중 둘쯤 된다는 뜻입니다.</p>` : ''}`, html`<a href="https://kr.investing.com/search/?q=${encodeURIComponent(d.ticker)}" target="_blank" rel="noopener noreferrer">인베스팅닷컴에서 보기</a>`);
+    ${o?.upper_1s ? html`<p class="hint">예상 범위 ${usd(o.lower_1s)}~${usd(o.upper_1s)}는 옵션 가격에서 읽은 값입니다. 그 안에 머물 가능성이 셋 중 둘쯤 된다는 뜻입니다.</p>` : ''}`);
 }
 
 // ---------- 적정가 ----------
@@ -176,6 +177,7 @@ export function ready(app, main, entered) {
   const ticker = here();
   if (entered && trial?.ticker !== ticker) trial = null;
   drawCharts(main);
+  drawTradingView(main);
   app.loadMarket();
   if (ticker && (entered || !details.has(ticker))) stockDetail(ticker).then((d) => { const first = details.get(ticker) !== d; details.set(ticker, d); if (first && here() === ticker) app.refresh(); });
   if (app.market && !app.market.loading && !app.market.earnings) { app.market.earnings = {}; fetch('../data/earnings-series.json').then((r) => r.json()).then((x) => { app.market.earnings = x.series || {}; app.refresh(); }).catch(() => {}); }

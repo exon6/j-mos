@@ -67,7 +67,7 @@ function trend(app) {
   return section('QQQ와 200일선', chart('qqq', {
     label: 'QQQ 최근 1년 가격과 200일 이동평균', x: bars.map((b) => b.d.slice(2, 7).replace('-', '/')), full: bars.map((b) => b.d),
     series: [{ name: 'QQQ', values: close, tone: 'main' }, { name: '200일선', values: average(close, 200), tone: 'c2' }], format: usd, axis: (v) => `$${Math.round(v)}`,
-  }));
+  }), html`<a href="${stockHref('QQQ')}">트레이딩뷰로 보기</a>`);
 }
 
 function stocks(app) {
