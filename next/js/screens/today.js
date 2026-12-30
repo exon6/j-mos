@@ -11,7 +11,7 @@ export function investLine(app) {
   if (!app.market || app.market.loading) return '계산 중';
   const a = allocate(app.market, plan);
   if (!a) return '시장 자료를 받지 못했습니다';
-  return `${allocationLine(a, plan)}${a.live ? '' : ` (${koreanDate(a.asOf)} 기준)`}`;
+  return `${allocationLine(a, plan)}${a.live && daysBetween(today(), a.asOf) <= 3 ? '' : ` (${koreanDate(a.asOf)} 기준)`}`;
 }
 
 export function render(app) {

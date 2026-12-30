@@ -1,7 +1,7 @@
 import * as fm from '../core/frontmatter.js';
 import { CODES, STRATEGIES, allocate, loadQuote, readPlan, valuations, writePlan } from '../core/invest.js';
 import { stocksDue, tradesDue } from '../core/records.js';
-import { day, daysBetween, today } from '../core/util.js';
+import { day, daysBetween, koreanDate, today } from '../core/util.js';
 import { notePath } from '../core/vault.js';
 import { field, html, list, noteHref, noteRow, options, row, section } from '../html.js';
 
@@ -33,8 +33,8 @@ function allocation(app) {
     ${bar(a.parts)}
     <ul class="amounts">${a.parts.map((p) => html`<li class="is-${p.code.toLowerCase()}"><b>${p.code}</b> <strong>${p.amount}만</strong></li>`)}</ul>
     <p><b>${a.name}.</b> ${a.note}</p>
-    ${a.live ? '' : html`<p class="notice">오늘 시장 자료를 받지 못해 ${a.asOf} 값으로 계산했습니다.</p>`}
-    <details id="why"><summary>계산에 쓴 숫자</summary><dl class="props">
+    ${a.live && daysBetween(today(), a.asOf) <= 3 ? '' : html`<p class="notice">${a.live ? `시장 자료가 ${koreanDate(a.asOf)}에 멈춰 있습니다. 오늘 상황과 다를 수 있습니다.` : `오늘 시장 자료를 받지 못해 ${koreanDate(a.asOf)} 값으로 계산했습니다.`}</p>`}
+    <details id="why"><summary>계산에 쓴 숫자</summary><dl class="props"><div><dt>자료 날짜</dt><dd>${a.asOf}</dd></div>
       <div><dt>QQQ</dt><dd>${usd(a.price)}</dd></div><div><dt>200일선</dt><dd>${usd(a.sma200)} (${pct(a.gap)})</dd></div>
       <div><dt>고점 대비</dt><dd>${pct(a.drop)}</dd></div><div><dt>VIX</dt><dd>${a.vix.toFixed(1)}</dd></div>
       ${a.held ? html`<div><dt>보유분 규칙</dt><dd>${CODES.map((c, i) => a.held[i] && `${c} ${Math.round(a.held[i] * 100)}%`).filter(Boolean).join(', ')}</dd></div>` : ''}</dl></details></section>`;

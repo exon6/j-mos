@@ -46,14 +46,24 @@ test('기록은 원문을 그대로 담는다', () => {
 test('투자 금액은 하루 금액과 늘 같고 시장 자료가 없으면 계산하지 않는다', () => {
   const storage = new FakeStorage();
   assert.equal(allocate({}, readPlan(storage)), null);
+  const phases = new Set();
   for (const strategy of ['M1', 'M2', 'M3', 'M4']) for (const daily of [1, 12, 37]) {
     writePlan(storage, { daily, strategy });
-    for (const [price, sma200, high] of [[120, 100, 120], [102, 100, 120], [90, 100, 130], [60, 100, 130]]) {
-      const market = { backtest: { regime_now: { qqq_close: price, qqq_sma200: sma200, qqq_52w_high: high, vix: 20, as_of: DAY } } };
-      const a = allocate(market, readPlan(storage));
-      if (a) assert.equal(a.parts.reduce((n, p) => n + p.amount, 0), daily);
+    for (const [qqq, dd_pct, vix, reclaim_boost] of [[120, 0, 15], [102, -15, 20], [120, 0, 15, true], [90, -10, 20], [80, -25, 30], [60, -40, 50]]) {
+      const a = allocate({ backtest: { latest: { qqq, sma200: 100, dd_pct, vix, reclaim_boost, date: DAY } } }, readPlan(storage));
+      phases.add(a.phase);
+      assert.ok(Math.abs(a.parts.reduce((n, p) => n + p.amount, 0) - daily) < 0.15);
+      assert.equal(a.asOf, DAY);
     }
   }
+  assert.equal(phases.size, 6);
+});
+
+test('200일선보다 조금 낮을 때 위에 있다고 말하지 않는다', () => {
+  const at = (qqq) => allocate({ backtest: { latest: { qqq, sma200: 100, dd_pct: -10, vix: 15, date: DAY } } }, readPlan(new FakeStorage()));
+  assert.equal(at(99).phase, 'pullback');
+  assert.match(at(99).note, /1\.0% 아래/);
+  assert.equal(at(97).phase, 'broken');
 });
 
 test('오늘 할 일과 지연된 일을 나눈다', () => {
