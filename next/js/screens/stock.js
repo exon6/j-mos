@@ -59,7 +59,7 @@ function prices(d) {
       series: [{ name: '종가', values: cut(close), tone: 'main' }, { name: '20일선', values: cut(average(close, 20)), tone: 'c3' }, { name: '200일선', values: cut(average(close, 200)), tone: 'c2' }],
       band: o?.upper_1s && o?.lower_1s ? { low: o.lower_1s, high: o.upper_1s, name: '이번 달 예상 범위', from } : null,
       lines: o?.earnings_anchor_price ? [{ name: '실적일 종가', value: o.earnings_anchor_price }] : [] })}
-    ${o?.upper_1s ? html`<p class="hint">예상 범위 ${usd(o.lower_1s)}~${usd(o.upper_1s)}는 옵션 가격에서 읽은 값입니다. 그 안에 머물 가능성이 셋 중 둘쯤 된다는 뜻입니다.</p>` : ''}`);
+    ${o?.upper_1s ? html`<p class="hint">예상 범위 ${usd(o.lower_1s)}~${usd(o.upper_1s)}는 옵션 가격에서 읽은 값입니다. 그 안에 머물 가능성이 셋 중 둘쯤 된다는 뜻입니다.</p>` : ''}`, html`<a href="https://kr.investing.com/search/?q=${encodeURIComponent(d.ticker)}" target="_blank" rel="noopener noreferrer">인베스팅닷컴에서 보기</a>`);
 }
 
 // ---------- 적정가 ----------
