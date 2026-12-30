@@ -1,0 +1,70 @@
+import { allocate, allocationLine, readPlan } from '../core/invest.js';
+import { HABITS, dailyPath, growing, misplaced, projectsDue, saveDaily, stocksDue, todayTasks, tradesDue, unsorted, weekDue, weekWritten } from '../core/records.js';
+import { daysBetween, isEmpty, koreanDate, today } from '../core/util.js';
+import { field, html, list, nameOf, noteHref, row, section, taskRow } from '../html.js';
+
+const SHOW = 5;
+const count = (n) => `${n}건`;
+
+export function investLine(app) {
+  const plan = readPlan(localStorage);
+  if (!app.market || app.market.loading) return '계산 중';
+  const a = allocate(app.market, plan);
+  if (!a) return '시장 자료를 받지 못했습니다';
+  return `${allocationLine(a, plan)}${a.live ? '' : ` (${koreanDate(a.asOf)} 기준)`}`;
+}
+
+export function render(app) {
+  const now = today();
+  const { vault } = app;
+  const daily = vault.get(dailyPath(now))?.props || {};
+  const tasks = todayTasks(vault, now);
+  const open = [
+    ...tasks.late.map((n) => taskRow(n, `${daysBetween(now, n.props.do_date)}일 지남`, true)),
+    ...tasks.today.map((n) => taskRow(n, n.props.planned_time)),
+  ];
+  // 오늘 할 일이 지연된 일에 밀려 안 보이지 않도록 오늘 것을 먼저 둔다
+  const shown = [...open.slice(tasks.late.length), ...open.slice(0, tasks.late.length)];
+  const week = weekDue(now);
+  const expires = app.expires ? daysBetween(app.expires, now) : null;
+  const checks = [
+    expires !== null && expires <= 7 && row({ title: '볼트 연결 토큰', meta: expires < 0 ? '만료됨' : `${expires}일 뒤 만료`, href: '#settings', late: true }),
+    unsorted(vault).length && row({ title: '분류할 메모', meta: count(unsorted(vault).length), href: '#sort' }),
+    misplaced(vault).length && row({ title: '제자리로 옮길 노트', meta: count(misplaced(vault).length), href: '#sort' }),
+    week && !weekWritten(vault, week) && row({ title: '주간 회고', meta: '쓸 때', href: '#record/weekly' }),
+    ...projectsDue(vault, now).map((n) => { const d = daysBetween(n.props.end, now); return row({ title: nameOf(n), meta: d < 0 ? `마감 ${-d}일 지남` : d ? `마감 ${d}일 전` : '오늘 마감', late: d < 0, href: noteHref(n.path) }); }),
+    stocksDue(vault, now).length && row({ title: '점검할 종목', meta: count(stocksDue(vault, now).length), href: '#invest' }),
+    tradesDue(vault, now).length && row({ title: '복기할 매매', meta: count(tradesDue(vault, now).length), href: '#invest' }),
+    growing(vault).length && row({ title: '다듬는 중인 생각', meta: count(growing(vault).length), href: '#sort' }),
+  ].filter(Boolean);
+  const readonly = app.link.state === 'public' || app.link.state === 'none';
+
+  return {
+    title: koreanDate(now),
+    body: html`
+      <button type="button" class="focus" id="one" data-act="oneThing"><small>오늘의 한 가지</small>${isEmpty(daily.one_thing) ? '정하기' : daily.one_thing}</button>
+      ${section('할 일', html`${list(shown.slice(0, SHOW), readonly ? '볼트에 연결하면 할 일이 보입니다.' : app.link.state === 'loading' ? '불러오는 중입니다.' : '오늘 할 일이 없습니다.')}
+        ${shown.length > SHOW ? html`<details id="more-tasks"><summary>${shown.length - SHOW}건 더 보기</summary>${list(shown.slice(SHOW), '')}</details>` : ''}
+        ${tasks.done.length ? html`<details id="done-tasks"><summary>오늘 끝낸 일 ${tasks.done.length}건</summary>${list(tasks.done.map((n) => taskRow(n)), '')}</details>` : ''}`, html`<a class="more" href="#view/tasks">전체 보기</a>`)}
+      ${section('습관', html`<div class="toggles">${HABITS.map(([key, label]) => html`<label class="toggle"><input type="checkbox" id="${key}" data-act="habit" data-arg="${key}" ${daily[key] === true ? html`checked` : ''}><span>${label}</span></label>`)}</div>`)}
+      ${section('투자', html`<ul class="list"><li><a class="row row--wrap" href="#invest"><span class="row__title">${investLine(app)}</span></a></li></ul>`)}
+      ${checks.length ? section('확인할 것', list(checks, '')) : ''}`,
+  };
+}
+
+export const ready = (app) => { app.loadMarket(); };
+
+export const actions = {
+  async oneThing(app) {
+    const now = today();
+    const value = app.vault.get(dailyPath(now))?.props.one_thing || '';
+    const typed = await app.sheet({
+      title: '오늘의 한 가지',
+      body: field('오늘 이것만은 끝낸다', html`<input name="text" value="${value}" maxlength="120" autocomplete="off" autofocus>`),
+      submit: '저장',
+      onSubmit: (form) => ({ text: form.elements.text.value.trim() }),
+    });
+    if (typed && typed.text !== value) await app.save(saveDaily(app.vault, now, { one_thing: typed.text }), null);
+  },
+  habit: (app, el) => app.save(saveDaily(app.vault, today(), { [el.dataset.arg]: el.checked }), null),
+};

@@ -16,7 +16,7 @@ jobs:
           node-version: '20'
       - name: Syntax check all JS files
         run: |
-          for f in *.js theme/*.js; do
+          for f in *.js theme/*.js next/sw.js next/js/*.js next/js/*/*.js; do
             node --check "$f"
           done
       - name: Block private vault notes in this public repo
@@ -27,3 +27,5 @@ jobs:
           fi
       - name: Run unit & mock verification tests
         run: node tests/verify_jmos.mjs
+      - name: Test the new app (storage, records, style rules)
+        run: node --test next/tests/*.test.mjs

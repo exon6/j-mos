@@ -1,0 +1,79 @@
+// 분류, 날짜 읽기, 투자 계산, 표를 확인한다. 예문은 모두 지어낸 것이다.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as fm from '../js/core/frontmatter.js';
+import { allocate, readPlan, writePlan } from '../js/core/invest.js';
+import { Queue } from '../js/core/queue.js';
+import * as rec from '../js/core/records.js';
+import { nameOf } from '../js/html.js';
+import { withRo } from '../js/core/util.js';
+import { Vault } from '../js/core/vault.js';
+import { runView, viewNames } from '../js/core/views.js';
+import { markdown } from '../js/markdown.js';
+import { FakeStorage } from './fake-github.mjs';
+
+const DAY = '2026-03-04'; // 수요일
+function vaultOf(files) {
+  const storage = new FakeStorage();
+  const vault = new Vault({ queue: new Queue(storage), storage, github: null, locks: null });
+  vault.setIndex({ generated_at: '2020-01-01T00:00:00Z', notes: Object.entries(files).map(([path, [props, body = '']]) => ({ path, name: path.split('/').pop().slice(0, -3), folder: path.split('/').slice(0, -1).join('/'), top_folder: path.split('/')[0], props, body, links: [], ctime: DAY, mtime: DAY })) });
+  return vault;
+}
+
+test('날짜와 시각을 읽는다', () => {
+  assert.deepEqual(rec.parseWhen('내일 3시 치과', DAY), { date: '2026-03-05', time: '15:00' });
+  assert.equal(rec.parseWhen('내일 새벽 3시', DAY).time, '03:00');
+  assert.equal(rec.parseWhen('내일 오전 6시', DAY).time, '06:00');
+  assert.equal(rec.parseWhen('내일 9시', DAY).time, '09:00');
+  assert.equal(rec.parseWhen('내일 오후 7시 반', DAY).time, '19:30');
+  assert.equal(rec.parseWhen('내일 03시', DAY).time, '03:00');
+  assert.equal(rec.parseWhen('3시간 걸림', DAY).time, '');
+});
+
+test('종류를 추천한다', () => {
+  assert.equal(rec.suggestKind('내일 3시 치과 예약', DAY), '일정');
+  assert.equal(rec.suggestKind('서류 제출', DAY), '할일');
+  assert.equal(rec.suggestKind('문득 든 문장', DAY), '메모');
+});
+
+test('기록은 원문을 그대로 담는다', () => {
+  const text = '첫 줄 --- 그대로\n\n둘째: "따옴표"';
+  const { path, raw } = rec.buildRecord({ kind: '메모', text });
+  assert.match(path, /^0\. Inbox\/.+\.md$/);
+  assert.equal(fm.parse(raw).body.trim(), text);
+});
+
+test('투자 금액은 하루 금액과 늘 같고 시장 자료가 없으면 계산하지 않는다', () => {
+  const storage = new FakeStorage();
+  assert.equal(allocate({}, readPlan(storage)), null);
+  for (const strategy of ['M1', 'M2', 'M3', 'M4']) for (const daily of [1, 12, 37]) {
+    writePlan(storage, { daily, strategy });
+    for (const [price, sma200, high] of [[120, 100, 120], [102, 100, 120], [90, 100, 130], [60, 100, 130]]) {
+      const market = { backtest: { regime_now: { qqq_close: price, qqq_sma200: sma200, qqq_52w_high: high, vix: 20, as_of: DAY } } };
+      const a = allocate(market, readPlan(storage));
+      if (a) assert.equal(a.parts.reduce((n, p) => n + p.amount, 0), daily);
+    }
+  }
+});
+
+test('오늘 할 일과 지연된 일을 나눈다', () => {
+  const t = (d, done = false) => [{ entity: '할일', do_date: d, done }];
+  const v = vaultOf({ '5. Tasks/가.md': t('2026-03-01'), '5. Tasks/나.md': t(DAY), '5. Tasks/다.md': t('2026-03-09'), '5. Tasks/라.md': t(DAY, true) });
+  const r = rec.todayTasks(v, DAY);
+  assert.deepEqual([r.late, r.today, r.done, r.soon].map((x) => x.map((n) => n.name)), [['가'], ['나'], ['라'], ['다']]);
+  assert.ok(viewNames('tasks').length);
+  for (const base of ['tasks', 'projects', 'stocks']) for (const name of viewNames(base)) assert.ok(runView(v, `${base}.base#${name}`), `${base} ${name}`);
+});
+
+test('노트에 든 코드는 실행되지 않는다', () => {
+  const v = vaultOf({ '5. Tasks/<img src=x onerror=alert(1)>.md': [{}] });
+  const out = markdown('<script>alert(1)</script>\n[눌러](javascript:alert(1))\n[[" onclick="x|이름]]\n![x](https://a.b/"onerror=1)\n![[<b>.png]]\n`<i>`\n[[<img src=x onerror=alert(1)>]]', v, null);
+  assert.doesNotMatch(out, /<script|href="javascript|<img src=x|<b>|<i>/);
+  assert.doesNotMatch(out.replace(/"[^"]*"/g, ''), /onclick|onerror=1/);
+});
+
+test('화면 글자를 다듬는다', () => {
+  assert.equal(nameOf({ name: '2026-03-04_시험 글' }), '시험 글');
+  assert.equal(nameOf({ name: '2026-03-04' }), '2026-03-04');
+  assert.deepEqual(['할 일', '생각', '메모', '일정'].map(withRo), ['할 일로', '생각으로', '메모로', '일정으로']);
+});
