@@ -4,6 +4,8 @@ import { addDays, asList, baseName, day, folderOf, isEmpty, koreanDate, linkName
 import { isOriginal } from '../core/vault.js';
 import { field, html, list, nameOf, noteHref, noteRow, options, section } from '../html.js';
 import { rendered } from '../markdown.js';
+import { isWriting } from '../core/thoughts.js';
+import { draft, markWriting, split, thinkHref } from './thoughts.js';
 
 export const tab = 'find';
 const HIDDEN = new Set(['entity', 'done', 'publish', 'status', 'generated_by', 'needs_ai_triage', 'ai_auto_category', 'aliases', 'pinned', 'updated', 'title', 'date', 'journal']);
@@ -40,7 +42,8 @@ export function render(app, path) {
 
 function quick(note) {
   const p = note.props;
-  if (p.kind === '생각' && p.stage !== '영구') return html`<button type="button" data-act="ripen" data-arg="${note.path}">다듬기 끝</button>`;
+  if (p.kind === '생각') return html`<a class="button" href="${thinkHref(note.path)}">다듬기</a>${p.stage === '영구' ? html`<button type="button" data-act="draft" data-arg="${note.path}">초안 만들기</button>` : html`<button type="button" data-act="ripen" data-arg="${note.path}">다듬기 끝</button>`}`;
+  if (p.kind === '구조') return html`<button type="button" data-act="draft" data-arg="${note.path}">초안 만들기</button>`;
   if (p.kind === '종목') return html`<button type="button" data-act="reviewed" data-arg="${note.path}">점검 완료</button>`;
   if (isTaskNote(note) && day(p.do_date)) return html`<a class="button" href="${calendarLink({ title: note.name, date: day(p.do_date), time: p.planned_time })}" target="_blank" rel="noopener noreferrer">구글 캘린더에 추가</a>`;
   return '';
@@ -56,6 +59,7 @@ export function ready(app) {
 const pathNow = () => location.hash.split('/').slice(1).map(decodeURIComponent).join('/');
 
 export const actions = {
+  draft,
   async setProp(app, el) {
     const path = pathNow();
     await app.save(app.vault.patch(path, { [el.dataset.arg]: el.value }, `docs(task): ${el.dataset.arg} ${baseName(path)}`));
@@ -69,8 +73,10 @@ export const actions = {
   },
   async more(app, el) {
     const path = el.dataset.arg;
-    const choice = await app.ask({ title: baseName(path), message: folderOf(path), choices: [['move', '이름과 폴더 바꾸기'], ['trash', '휴지통으로 옮기기'], ['github', 'GitHub에서 보기']] });
+    const choice = await app.ask({ title: baseName(path), message: folderOf(path), choices: [...(app.vault.get(path).props.entity === '자료' ? [['split', '일부를 새 생각으로 떼기'], ['writing', isWriting(app.vault.get(path)) ? '글감에서 빼기' : '글감으로 표시하기']] : []), ['move', '이름과 폴더 바꾸기'], ['trash', '휴지통으로 옮기기'], ['github', 'GitHub에서 보기']] });
     if (choice === 'move') await move(app, path);
+    else if (choice === 'split') await split(app, el);
+    else if (choice === 'writing') await markWriting(app, path);
     else if (choice === 'github') open(`https://github.com/${app.repo}/blob/HEAD/${path.split('/').map(encodeURIComponent).join('/')}`, '_blank', 'noopener');
     else if (choice === 'trash') {
       const n = app.vault.backlinks(app.vault.get(path)).length;

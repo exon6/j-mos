@@ -11,6 +11,7 @@ import { fillImages } from './images.js';
 import * as todayScreen from './screens/today.js';
 import * as record from './screens/record.js';
 import * as sort from './screens/sort.js';
+import { think, weave } from './screens/thoughts.js';
 import * as find from './screens/find.js';
 import * as investScreen from './screens/invest.js';
 import * as stock from './screens/stock.js';
@@ -20,7 +21,7 @@ import * as settings from './screens/settings.js';
 const PUBLIC_DATA = '../data';
 const DEFAULT_REPO = 'exon6/j-mos-vault';
 const KEYS = { token: 'sigma_web_pat', locked: 'sigma_web_pat_enc', expires: 'sigma_web_pat_expiry', repo: 'sigma_web_repo', recent: 'jmos_recent_writes_v1', theme: 'sigma_web_theme_v2', motion: 'jmos_background_v1' };
-const SCREENS = { today: todayScreen, record, sort, find, invest: investScreen, stock, note, edit: note.editor, view: find.view, settings };
+const SCREENS = { today: todayScreen, record, sort, think, weave, find, invest: investScreen, stock, note, edit: note.editor, view: find.view, settings };
 const TABS = [['today', '오늘', 'sun'], ['record', '기록', 'pen'], ['sort', '생각', 'bulb'], ['find', '찾기', 'search'], ['invest', '투자', 'chart']];
 
 const $ = (id) => document.getElementById(id);

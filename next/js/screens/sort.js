@@ -1,30 +1,42 @@
 import { KINDS, TASK_TYPES, ageOf, boxNames, consultNote, consultPrompt, growing, homeFolder, misplaced, parseConsult, parseWhen, sortingPatch, suggestKind, unsorted } from '../core/records.js';
 import { koreanDate, linkNames, today } from '../core/util.js';
 import { notePath } from '../core/vault.js';
-import { field, html, list, nameOf, noteRow, options, section } from '../html.js';
+import { field, html, list, nameOf, options, row, section } from '../html.js';
 import { rendered } from '../markdown.js';
+import * as thoughts from './thoughts.js';
+
+export const wide = true;
 
 const later = new Set(); // 이번에 미룬 메모
 const moving = new Set(); // 옮기는 중인 메모
 const kindLabel = (k) => KINDS[k].label || k;
 const queueOf = (app) => unsorted(app.vault).filter((n) => !later.has(n.path) && !moving.has(n.path));
 
-export function render(app) {
+export function render(app, arg) {
+  const [part, stage] = arg.split('/');
+  const shown = ['all', 'write'].includes(part) ? part : '';
+  const { lead, body } = shown ? { body: shown === 'all' ? thoughts.browse(app, stage) : thoughts.writing(app) } : desk(app);
+  return { title: '생각', lead, body: html`<div class="links tabs">${[['', '정리'], ['all', '모아 보기'], ['write', '글쓰기']].map(([id, label]) => html`<a href="#sort${id ? `/${id}` : ''}" ${id === shown ? html`aria-current="true"` : ''}>${label}</a>`)}</div>${body}` };
+}
+
+function desk(app) {
   const waiting = queueOf(app);
   const total = unsorted(app.vault).filter((n) => !moving.has(n.path)).length;
-  const thoughts = growing(app.vault);
+  const ripening = growing(app.vault);
   const lost = misplaced(app.vault);
   const card = waiting[0];
   return {
-    title: '생각',
     lead: card ? `분류할 메모 ${total}건` : '',
-    body: html`
+    body: html`${thoughts.flow(app)}<div class="cols"><div>
       ${card ? sorter(app, card) : html`<p class="empty">${total ? `${total}건을 나중으로 미뤘습니다.` : '분류할 메모가 없습니다.'}</p>${total ? html`<button type="button" data-act="again">미룬 메모 보기</button>` : ''}`}
       ${lost.length ? section('제자리로 옮길 노트', html`<p>분류는 끝났지만 수집함에 남아 있는 노트 ${lost.length}건입니다.</p><button type="button" data-act="tidy">폴더로 옮기기</button>`) : ''}
-      ${section('다듬는 중', html`${list(thoughts.slice(0, 6).map((n) => noteRow(n, `${ageOf(n)}일째`)), '다듬을 생각이 없습니다.')}
-        ${thoughts.length > 6 ? html`<details id="more-thoughts"><summary>${thoughts.length - 6}건 더 보기</summary>${list(thoughts.slice(6).map((n) => noteRow(n, `${ageOf(n)}일째`)), '')}</details>` : ''}`)}`,
+</div><div>${thoughts.memory(app)}
+      ${section('다듬는 중', html`${list(ripening.slice(0, 6).map(ripenRow), '다듬을 생각이 없습니다.')}
+        ${ripening.length > 6 ? html`<details id="more-thoughts"><summary>${ripening.length - 6}건 더 보기</summary>${list(ripening.slice(6).map(ripenRow), '')}</details>` : ''}`)}</div></div>`,
   };
 }
+
+const ripenRow = (n) => row({ title: nameOf(n), meta: `${ageOf(n)}일째`, href: thoughts.thinkHref(n.path) });
 
 // 자주 쓰는 셋을 앞에 두고, 추천이 다르면 추천을 맨 앞에 둔다
 function mainKinds(note) {
@@ -60,7 +72,7 @@ function sorter(app, note) {
 }
 
 export function input(app, el) {
-  if (el.name !== 'answer') return;
+  if (el.name !== 'answer') { thoughts.filterInput(app, el); return; }
   const found = parseConsult(el.value, boxNames(app.vault));
   if (!found) return;
   const f = el.form.elements;
@@ -95,6 +107,7 @@ async function apply(app, path, choice) {
 }
 
 export const actions = {
+  ...thoughts.actions,
   sort(app, el) {
     const note = app.vault.get(el.dataset.arg);
     const { kind } = el.dataset;
