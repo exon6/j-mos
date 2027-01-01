@@ -4,6 +4,7 @@ import { GitHub, cleanToken } from './core/github.js';
 import { Queue } from './core/queue.js';
 import { INDEX_PATH, Vault } from './core/vault.js';
 import * as invest from './core/invest.js';
+import { monthOf } from './core/ledger.js';
 import { base64ToText, baseName, day, today } from './core/util.js';
 import { html, icon } from './html.js';
 import { indexCache } from './cache.js';
@@ -15,14 +16,15 @@ import { think, weave } from './screens/thoughts.js';
 import * as find from './screens/find.js';
 import * as investScreen from './screens/invest.js';
 import * as stock from './screens/stock.js';
+import * as ledger from './screens/ledger.js';
 import * as note from './screens/note.js';
 import * as settings from './screens/settings.js';
 
 const PUBLIC_DATA = './data';
 const DEFAULT_REPO = 'exon6/j-mos-vault';
 const KEYS = { token: 'sigma_web_pat', locked: 'sigma_web_pat_enc', expires: 'sigma_web_pat_expiry', repo: 'sigma_web_repo', recent: 'jmos_recent_writes_v1', theme: 'sigma_web_theme_v2', motion: 'jmos_background_v1' };
-const SCREENS = { today: todayScreen, record, sort, think, weave, find, invest: investScreen, stock, note, edit: note.editor, view: find.view, settings };
-const TABS = [['today', '오늘', 'sun'], ['sort', '생각', 'bulb'], ['find', '찾기', 'search'], ['invest', '투자', 'chart']];
+const SCREENS = { today: todayScreen, record, sort, think, weave, find, invest: investScreen, stock, ledger, note, edit: note.editor, view: find.view, settings };
+const TABS = [['today', '오늘', 'sun'], ['sort', '생각', 'bulb'], ['find', '찾기', 'search'], ['invest', '투자', 'chart'], ['ledger', '가계부', 'book']];
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -54,6 +56,8 @@ function route() {
   const [name, ...rest] = location.hash.slice(1).split('/');
   // 기록 탭은 오늘 화면에 합쳤다
   if (name === 'record' && !record.hasPage(rest[0])) { history.replaceState(null, '', '#today'); return { name: 'today', arg: '' }; }
+  const month = name === 'note' && monthOf(rest.map(decodeURIComponent).join('/')); // 월별 내역은 가계부 화면에서 본다
+  if (month) { history.replaceState(null, '', `#ledger/${month}`); return { name: 'ledger', arg: month }; }
   return { name: SCREENS[name] ? name : 'today', arg: rest.map(decodeURIComponent).join('/') };
 }
 
@@ -188,7 +192,7 @@ document.addEventListener('paste', (e) => {
 });
 main.addEventListener('focusout', () => setTimeout(() => { if (missed) schedule(); }, 400)); // 누르던 단추가 사라지지 않게 조금 기다린다
 document.addEventListener('change', (e) => {
-  if (e.target.matches('select[data-act], input[type=date][data-act], input[type=time][data-act], input[type=file][data-act]')) run(e.target.dataset.act, e.target, e);
+  if (e.target.matches('select[data-act], input[type=month][data-act], input[type=date][data-act], input[type=time][data-act], input[type=file][data-act]')) run(e.target.dataset.act, e.target, e);
 });
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.target.closest('form')?.requestSubmit();

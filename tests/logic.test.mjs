@@ -7,6 +7,7 @@ import { Queue } from '../js/core/queue.js';
 import * as rec from '../js/core/records.js';
 import { nameOf } from '../js/html.js';
 import { withRo } from '../js/core/util.js';
+import { writeThought } from '../js/core/thoughts.js';
 import { Vault } from '../js/core/vault.js';
 import { runView, viewNames } from '../js/core/views.js';
 import { markdown } from '../js/markdown.js';
@@ -113,4 +114,10 @@ test('자동 정리한 메모를 사흘 보여 주고 되돌리면 안 나눈 �
   assert.equal(rec.autoSorted(vault, '2026-03-07').length, 0);
   assert.deepEqual(rec.unsorted(vault).map((n) => n.name), ['나']);
   assert.deepEqual(rec.unsortPatch({ props: on }), { entity: null, kind: null, stage: null });
+});
+
+test('자동으로 정리한 주장을 내가 고쳐 쓰면 AI 표시가 사라진다', () => {
+  const body = '## 주장 (AI 확장)\n처음 주장\n\n## 반대로 볼 수 있는 점 (AI 확장)\n- 하나\n\n## 원래 메모\n메모\n';
+  assert.equal(writeThought(body, { claim: '처음 주장', counter: '- 둘' }), body.replace('하나', '둘'));
+  assert.equal(writeThought(body, { claim: '내 주장' }), body.replace('## 주장 (AI 확장)\n처음 주장', '## 주장\n내 주장'));
 });

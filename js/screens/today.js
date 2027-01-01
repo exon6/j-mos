@@ -1,5 +1,6 @@
 import { allocate, allocationLine, readPlan } from '../core/invest.js';
 import { HABITS, THANKS, autoSorted, dailyPath, growing, habitWeek, misplaced, nightOf, projectsDue, saveDaily, stocksDue, todayTasks, tradesDue, unsorted, weekDue, weekWritten } from '../core/records.js';
+import * as ledger from '../core/ledger.js';
 import { daysBetween, isEmpty, koreanDate, today } from '../core/util.js';
 import { garden, revisit, seenDays } from '../core/thoughts.js';
 import { field, html, list, nameOf, noteHref, row, section, taskRow } from '../html.js';
@@ -18,6 +19,20 @@ export function investLine(app) {
   const a = allocate(app.market, plan);
   if (!a) return '시장 자료를 받지 못했습니다';
   return `${allocationLine(a, plan)}${a.live && daysBetween(today(), a.asOf) <= 3 ? '' : ` (${koreanDate(a.asOf)} 기준)`}`;
+}
+
+/** 가계부: 확인할 내역과, 매달 초 지난달 파일 넣기 */
+function money(vault, now) {
+  const ready = ledger.readSettings(vault);
+  if (!ready.ready) return [];
+  const months = ledger.months(vault).slice(0, 2);
+  const asks = months.map((m) => [m, ledger.entries(vault, m).filter((e) => e.flags.includes(ledger.CHECK)).length]).filter(([, n]) => n);
+  const last = ledger.addMonths(now.slice(0, 7), -1);
+  const due = Number(now.slice(8)) <= 10 && !ledger.entries(vault, last).some((e) => e.key.startsWith('i_f'));
+  return [
+    ...asks.map(([m, n]) => row({ title: `가계부 ${Number(m.slice(5))}월 내역`, meta: count(n), href: `#ledger/${m}` })),
+    due && row({ title: `가계부에 ${Number(last.slice(5))}월 파일 넣기`, meta: '매달 초', href: `#ledger/${last}` }),
+  ];
 }
 
 export function render(app) {
@@ -42,6 +57,7 @@ export function render(app) {
     ...projectsDue(vault, now).map((n) => { const d = daysBetween(n.props.end, now); return row({ title: nameOf(n), meta: d < 0 ? `마감 ${-d}일 지남` : d ? `마감 ${d}일 전` : '오늘 마감', late: d < 0, href: noteHref(n.path) }); }),
     stocksDue(vault, now).length && row({ title: '점검할 종목', meta: count(stocksDue(vault, now).length), href: '#invest' }),
     tradesDue(vault, now).length && row({ title: '복기할 매매', meta: count(tradesDue(vault, now).length), href: '#invest' }),
+    ...money(vault, now),
     growing(vault).length && row({ title: '다듬는 중인 생각', meta: count(growing(vault).length), href: '#sort' }),
   ].filter(Boolean);
   const idea = revisit(garden(vault), new Set(), now);

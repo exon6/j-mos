@@ -106,6 +106,8 @@ export function writeThought(body, changes, byAi = new Set()) {
     }
     const block = list[at];
     if (byAi.has(key) && !/AI 확장/.test(block.head)) block.head += ' (AI 확장)';
+    // 주장을 내가 고쳐 썼으면 더는 AI의 글이 아니다
+    else if (key === 'claim' && !byAi.has(key) && text !== tidy(block.text)) block.head = `## ${name}`;
     // 칸 안의 큰제목은 다음 칸으로 읽히므로 작은제목으로 낮춘다
     block.text = [...text.replace(/^#{1,2}\s+/gm, '### ').split('\n'), ''];
   });

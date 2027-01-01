@@ -1,10 +1,10 @@
 // 인터넷이 없어도 앱이 열리게 한다. 연결돼 있으면 늘 최신 파일을 쓴다.
-const CACHE = 'jmos-3';
+const CACHE = 'jmos-4';
 const FILES = [
   './', './app.css', './manifest.webmanifest',
   './js/app.js', './js/charts.js', './js/cache.js', './js/html.js', './js/images.js', './js/markdown.js',
-  './js/core/dcf.js', './js/core/frontmatter.js', './js/core/github.js', './js/core/invest.js', './js/core/market.js', './js/core/queue.js', './js/core/records.js', './js/core/thoughts.js', './js/core/util.js', './js/core/vault.js', './js/core/views.js',
-  './js/screens/find.js', './js/screens/invest.js', './js/screens/note.js', './js/screens/record.js', './js/screens/settings.js', './js/screens/sort.js', './js/screens/stock.js', './js/screens/thoughts.js', './js/screens/today.js',
+  './js/core/dcf.js', './js/core/frontmatter.js', './js/core/github.js', './js/core/invest.js', './js/core/ledger.js', './js/core/market.js', './js/core/queue.js', './js/core/records.js', './js/core/sheetfile.js', './js/core/thoughts.js', './js/core/util.js', './js/core/vault.js', './js/core/views.js',
+  './js/screens/find.js', './js/screens/invest.js', './js/screens/ledger.js', './js/screens/note.js', './js/screens/record.js', './js/screens/settings.js', './js/screens/sort.js', './js/screens/stock.js', './js/screens/thoughts.js', './js/screens/today.js',
   './theme/nebula-engine.js', './data/jmos-backtest.json', './data/earnings-series.json',
 ];
 

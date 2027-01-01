@@ -80,7 +80,7 @@ h1 { font-size: var(--huge); line-height: 1.2; letter-spacing: -.02em; }
 #lead:empty { display: none; }
 main { flex: 1; background: var(--bg); border-radius: 20px 20px 0 0; padding: var(--gutter) var(--gutter) calc(96px + env(safe-area-inset-bottom)); }
 
-nav { position: fixed; z-index: 2; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav { position: fixed; z-index: 2; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 nav a { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 60px; color: var(--sub); text-decoration: none; font-size: var(--small); }
 nav a[aria-current] { color: var(--violet); font-weight: 700; box-shadow: inset 0 3px var(--violet); }
 
@@ -376,3 +376,23 @@ dialog .actions { margin-top: 18px; }
 #toast.is-bad { background: var(--red); }
 #toast button { border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 4px; flex: none; }
 @media (min-width: 900px) { #toast { bottom: 24px; } }
+
+/* ---------- 가계부 ---------- */
+.bar { display: block; width: 100%; height: 8px; margin: 6px 0; border-radius: 4px; }
+.bar rect { fill: var(--line); }
+.bar .is-used { fill: var(--violet); }
+.bar .is-over { fill: var(--red); }
+.months { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.months b { min-width: 7.5em; text-align: center; }
+.total strong { display: block; font-size: var(--huge); line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.say { display: flex; gap: 8px; }
+.say button { flex: none; }
+.say + .hint:empty { display: none; }
+.cost { display: block; padding: 8px 0; color: inherit; width: 100%; border: 0; border-radius: 0; background: none; font-weight: 400; text-align: start; min-height: 52px; }
+.cost > span { display: flex; justify-content: space-between; gap: 12px; }
+.cost b { font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+.cost small { font-size: var(--small); color: var(--sub); }
+.asks li { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.asks small { font-size: var(--small); color: var(--sub); }
+.asks > li > span { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+.date { padding-top: 14px; font-size: var(--small); font-weight: 600; color: var(--sub); }
