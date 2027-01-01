@@ -649,7 +649,7 @@
     if (!intr) return;
     const tasks = [];
     if (!V18.backtest) {
-      tasks.push(intr.fetchJsonSafe('./data/jmos-backtest.json', 6000).then((d) => { if (d) V18.backtest = d; }));
+      tasks.push(intr.fetchJsonSafe('../data/jmos-backtest.json', 6000).then((d) => { if (d) V18.backtest = d; }));
     }
     if (!V18.tqqqQuote) {
       tasks.push(intr.fetchJsonSafe(`${intr.WORKER_BASE}/api/quote?ticker=TQQQ`, 5500).then((d) => { if (d && d.ok) V18.tqqqQuote = d; }));

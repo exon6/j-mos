@@ -452,12 +452,12 @@ assert.deepEqual([task.entity, task.type, task.do_date, task.planned_time, task.
 // 15. 상담 확정: 폴더 이동과 속성이 한 커밋, 본문은 그대로, 답변은 따로 보관
 seed("0. Inbox/하네스 책 보기.md", "---\ncaptured: 2026-12-01\nneeds_ai_triage: true\n---\n하네스 책 보기\n");
 const c0 = commitCount;
-const dec = await Inbox.applyDecision("0. Inbox/하네스 책 보기.md", { kind: "할일", date: "2026-12-31", box: "나", answer: "1장부터 읽는다", keepAnswer: true });
+const dec = await Inbox.applyDecision("0. Inbox/하네스 책 보기.md", { kind: "할일", date: "2099-12-31", box: "나", answer: "1장부터 읽는다", keepAnswer: true });
 assert.equal(commitCount, c0 + 1);
 assert.equal(dec.path, "5. Tasks/하네스 책 보기.md");
 const decNote = V.parseFrontmatterJS(remote(dec.path));
 assert.equal(decNote.body.trim(), "하네스 책 보기");
-assert.deepEqual([decNote.props.entity, decNote.props.do_date, decNote.props.needs_ai_triage], ["할일", "2026-12-31", undefined]);
+assert.deepEqual([decNote.props.entity, decNote.props.do_date, decNote.props.needs_ai_triage], ["할일", "2099-12-31", undefined]);
 assert.equal(remote("0. Inbox/하네스 책 보기.md"), undefined);
 assert.match(remote("6. Resources/상담 - 하네스 책 보기.md"), /1장부터 읽는다/);
 const parsedAnswer = Inbox.parseConsult("분류: 생각 | 박스: 없음 | 날짜: 없음\n까닭");

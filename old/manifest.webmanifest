@@ -1,13 +1,13 @@
 {
-  "name": "J·MOS",
-  "short_name": "J·MOS",
-  "description": "오늘 할 일부터 보이는 개인 기록장",
+  "name": "J·MOS 과거 버전",
+  "short_name": "J·MOS 과거",
+  "description": "글로벌 매크로 분석 · QLD 코어 & 팔로우 주도주 정밀 진단 · 삶의 OS & 생각 확장 개인 워크벤치",
   "lang": "ko",
-  "start_url": "./#today",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#F7F8FC",
+  "theme_color": "#F7F8FC",
   "icons": [
     {
       "src": "../assets/jmos-icon-192.png",

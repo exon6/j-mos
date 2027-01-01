@@ -1,66 +1,35 @@
-/* J·MOS Offline App Shell Service Worker (Network-first with offline cache fallback) */
-const CACHE_NAME = 'jmos-shell-v21.0';
-const SHELL_ASSETS = [
-  './',
-  './index.html',
-  './styles.css?v=21.0',
-  './theme/sigma-os-v15.css?v=21.0',
-  './theme/jmos-v17.css?v=21.0',
-  './v2.js?v=21.0',
-  './app.js?v=21.0',
-  './jmos-research.js?v=21.0',
-  './jmos-v18.js?v=21.0',
-  './jmos-v19.js?v=21.0',
-  './jmos-files.js?v=21.0',
-  './jmos-bases.js?v=21.0',
-  './jmos-inbox.js?v=21.0',
-  './jmos-alerts.js?v=21.0',
-  './theme/nebula-engine.js?v=21.0',
-  './theme/sigma-os-theme-bridge.js?v=21.0',
-  './manifest.webmanifest',
+// 인터넷이 없어도 앱이 열리게 한다. 연결돼 있으면 늘 최신 파일을 쓴다.
+const CACHE = 'jmos-1';
+const FILES = [
+  './', './app.css', './manifest.webmanifest',
+  './js/app.js', './js/charts.js', './js/cache.js', './js/html.js', './js/images.js', './js/markdown.js',
+  './js/core/dcf.js', './js/core/frontmatter.js', './js/core/github.js', './js/core/invest.js', './js/core/market.js', './js/core/queue.js', './js/core/records.js', './js/core/thoughts.js', './js/core/util.js', './js/core/vault.js', './js/core/views.js',
+  './js/screens/find.js', './js/screens/invest.js', './js/screens/note.js', './js/screens/record.js', './js/screens/settings.js', './js/screens/sort.js', './js/screens/stock.js', './js/screens/thoughts.js', './js/screens/today.js',
+  './theme/nebula-engine.js', './data/jmos-backtest.json', './data/earnings-series.json',
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
-  );
-  self.skipWaiting();
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting()));
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+self.addEventListener('activate', (e) => {
+  // 시험 주소와 이전 앱이 이 주소에 남긴 캐시를 지운다. 과거 주소(old)의 것은 둔다
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => /^jmos-(\d|next-|shell-)/.test(k) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
-
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  // Never cache GitHub API or external API requests
-  if (url.hostname === 'api.github.com' || url.origin !== self.location.origin) {
-    return;
-  }
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
-  );
-});
-
-// 알림을 누르면 열려 있는 J·MOS로 돌아가고, 없으면 새로 연다
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => (list.length ? list[0].focus() : self.clients.openWindow('./#triage')))
-  );
+self.addEventListener('fetch', (e) => {
+  const { request } = e;
+  // GitHub API와 시장 자료는 저장하지 않는다
+  if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      // 파일마다 새 것인지 확인해 옛 파일과 새 파일이 섞이지 않게 한다
+      const res = await fetch(request.mode === 'navigate' ? request : new Request(request, { cache: 'no-cache' }));
+      if (res.ok) cache.put(request, res.clone());
+      return res;
+    } catch (err) {
+      const kept = await cache.match(request, { ignoreSearch: true }) || (request.mode === 'navigate' && await cache.match('./'));
+      if (kept) return kept;
+      throw err;
+    }
+  })());
 });

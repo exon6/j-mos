@@ -137,7 +137,7 @@
     if (sent[key]) return;
     // 지난 날짜의 기록은 버린다
     writeLS(SENT_KEY, { ...Object.fromEntries(Object.entries(sent).filter(([k]) => k.startsWith(today()))), [key]: 1 });
-    const opts = { body, tag, icon: './assets/jmos-icon-192.png' };
+    const opts = { body, tag, icon: '../assets/jmos-icon-192.png' };
     try {
       const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
       if (reg) await reg.showNotification(title, opts);

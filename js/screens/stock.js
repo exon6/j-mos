@@ -180,7 +180,7 @@ export function ready(app, main, entered) {
   drawTradingView(main);
   app.loadMarket();
   if (ticker && (entered || !details.has(ticker))) stockDetail(ticker).then((d) => { const first = details.get(ticker) !== d; details.set(ticker, d); if (first && here() === ticker) app.refresh(); });
-  if (app.market && !app.market.loading && !app.market.earnings) { app.market.earnings = {}; fetch('../data/earnings-series.json').then((r) => r.json()).then((x) => { app.market.earnings = x.series || {}; app.refresh(); }).catch(() => {}); }
+  if (app.market && !app.market.loading && !app.market.earnings) { app.market.earnings = {}; fetch('./data/earnings-series.json').then((r) => r.json()).then((x) => { app.market.earnings = x.series || {}; app.refresh(); }).catch(() => {}); }
 }
 
 export function input(app, el) {

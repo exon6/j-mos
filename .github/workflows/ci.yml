@@ -16,7 +16,7 @@ jobs:
           node-version: '20'
       - name: Syntax check all JS files
         run: |
-          for f in *.js theme/*.js next/sw.js next/js/*.js next/js/*/*.js; do
+          for f in *.js js/*.js js/*/*.js theme/*.js next/*.js next/js/*.js old/*.js old/theme/*.js; do
             node --check "$f"
           done
       - name: Block private vault notes in this public repo
@@ -25,7 +25,7 @@ jobs:
             echo "::error::공개 저장소에 볼트 노트(.md)가 들어 있습니다. 개인 기록은 비공개 볼트에만 저장하세요."
             exit 1
           fi
-      - name: Run unit & mock verification tests
-        run: node tests/verify_jmos.mjs
-      - name: Test the new app (storage, records, style rules)
-        run: node --test next/tests/*.test.mjs
+      - name: Test the old app
+        run: node old/tests/verify_jmos.mjs
+      - name: Test the app (storage, records, style rules)
+        run: node --test tests/*.test.mjs

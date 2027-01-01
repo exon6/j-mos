@@ -960,7 +960,7 @@
   }
 
   async function loadExternalEarningsSeries() {
-    for (const candidate of ["./data/earnings-series.json", "./earnings-series.json", "../../.jmos-sync/earnings-series.json"]) {
+    for (const candidate of ["../data/earnings-series.json", "./earnings-series.json", "../../.jmos-sync/earnings-series.json"]) {
       try {
         const res = await fetch(candidate, { cache: "no-store" });
         if (res.ok) {

@@ -1332,7 +1332,7 @@
     let loadedPublicFiltered = false;
 
     // 1. Hybrid zero-auth fallback: load bundled privacy-filtered ./data/vault-index.json (or local index)
-    for (const candidate of ["./data/vault-index.json", "./vault-index.json", "../../.sigma-sync/vault-index.json"]) {
+    for (const candidate of ["../data/vault-index.json", "./vault-index.json", "../../.sigma-sync/vault-index.json"]) {
       try {
         const res = await fetch(candidate, { cache: "no-store" });
         if (res.ok) {

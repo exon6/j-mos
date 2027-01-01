@@ -20,7 +20,7 @@ export function render(app) {
         ${field('밝기', html`<select id="theme" data-act="theme">${options([['', '기기 설정 따르기'], ['light', '밝게'], ['dark', '어둡게']], app.theme())}</select>`)}
         <label class="inline"><input type="checkbox" id="motion" data-act="motion" ${app.motion() ? html`checked` : ''}> 움직이는 배경</label>
         ${matchMedia('(prefers-reduced-motion: reduce)').matches ? html`<p class="hint">기기에서 '동작 줄이기'를 켜 두어 배경을 멈췄습니다.</p>` : ''}</div>`)}
-      ${section('이전 화면', html`<p>새 화면은 시험 중입니다. 이전 J·MOS와 같은 볼트를 쓰므로 언제든 오갈 수 있습니다.</p><a class="button" href="../">이전 화면 열기</a>`)}`,
+      ${section('과거 버전', html`<p>이전 J·MOS는 과거 주소에 남겨 두었습니다. 같은 볼트를 씁니다.</p><a class="button" href="./old/">과거 버전 열기</a>`)}`,
   };
 }
 

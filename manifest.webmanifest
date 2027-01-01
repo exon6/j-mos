@@ -1,13 +1,14 @@
 {
-  "name": "J·MOS — Personal Macro, Alpha & Life OS",
+  "name": "J·MOS",
   "short_name": "J·MOS",
-  "description": "글로벌 매크로 분석 · QLD 코어 & 팔로우 주도주 정밀 진단 · 삶의 OS & 생각 확장 개인 워크벤치",
+  "description": "오늘 할 일부터 보이는 개인 기록장",
   "lang": "ko",
-  "start_url": "./index.html",
+  "id": "/j-mos/index.html",
+  "start_url": "./#today",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F7F8FC",
-  "theme_color": "#F7F8FC",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "./assets/jmos-icon-192.png",
