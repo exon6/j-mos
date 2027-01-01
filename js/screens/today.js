@@ -1,5 +1,5 @@
 import { allocate, allocationLine, readPlan } from '../core/invest.js';
-import { HABITS, THANKS, dailyPath, growing, habitWeek, misplaced, nightOf, projectsDue, saveDaily, stocksDue, todayTasks, tradesDue, unsorted, weekDue, weekWritten } from '../core/records.js';
+import { HABITS, THANKS, autoSorted, dailyPath, growing, habitWeek, misplaced, nightOf, projectsDue, saveDaily, stocksDue, todayTasks, tradesDue, unsorted, weekDue, weekWritten } from '../core/records.js';
 import { daysBetween, isEmpty, koreanDate, today } from '../core/util.js';
 import { garden, revisit, seenDays } from '../core/thoughts.js';
 import { field, html, list, nameOf, noteHref, row, section, taskRow } from '../html.js';
@@ -36,6 +36,7 @@ export function render(app) {
   const checks = [
     expires !== null && expires <= 7 && row({ title: '볼트 연결 토큰', meta: expires < 0 ? '만료됨' : `${expires}일 뒤 만료`, href: '#settings', late: true }),
     unsorted(vault).length && row({ title: '분류할 메모', meta: count(unsorted(vault).length), href: '#sort' }),
+    autoSorted(vault, now).length && row({ title: '자동으로 정리한 메모', meta: count(autoSorted(vault, now).length), href: '#sort' }),
     misplaced(vault).length && row({ title: '제자리로 옮길 노트', meta: count(misplaced(vault).length), href: '#sort' }),
     week && !weekWritten(vault, week) && row({ title: '주간 회고', meta: '쓸 때', href: '#record/weekly' }),
     ...projectsDue(vault, now).map((n) => { const d = daysBetween(n.props.end, now); return row({ title: nameOf(n), meta: d < 0 ? `마감 ${-d}일 지남` : d ? `마감 ${d}일 전` : '오늘 마감', late: d < 0, href: noteHref(n.path) }); }),

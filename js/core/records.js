@@ -170,7 +170,7 @@ export async function readClipping(file) {
 export function sortingPatch(note, { kind, date, time, box, done, taskType }) {
   const rule = KINDS[kind];
   const old = note.props;
-  const patch = { needs_ai_triage: null, ai_auto_category: null };
+  const patch = { needs_ai_triage: null, ai_auto_category: null, needs_review: null, review_question: null, review_of: null };
   if (old.entity === '할일' && !isTaskKind(kind)) Object.assign(patch, { type: null, done: null, do_date: null, planned_time: null });
   if (!rule.props.kind) patch.kind = null;
   if (kind !== '생각') patch.stage = null;
@@ -344,6 +344,11 @@ export function todayTasks(vault, base = today()) {
 }
 
 export const unsorted = (vault) => vault.list((n) => inside(n, '0. Inbox') && isEmpty(n.props.entity) && n.props.done !== true).sort((a, b) => String(a.ctime).localeCompare(String(b.ctime)));
+/** 새벽에 자동으로 정리한 노트. 사흘 동안 보여 준다. */
+export const autoSorted = (vault, base = today()) => vault.list((n) => !isEmpty(n.props.entity) && day(n.props.auto_sorted) && daysBetween(base, day(n.props.auto_sorted)) < 3);
+export const kindOf = ({ props }) => (props.entity === '할일' ? (props.type === '일정' ? '일정' : '할 일') : props.kind === '메모' ? '자료' : props.kind || props.entity);
+/** 자동 정리가 틀렸을 때 수집함의 안 나눈 메모로 되돌리는 속성 */
+export const unsortPatch = ({ props }) => Object.fromEntries(['entity', 'kind', 'stage', 'type', 'done', 'do_date', 'planned_time', 'box', 'importance', 'summary'].filter((k) => k in props).map((k) => [k, null]));
 export const misplaced = (vault) => vault.list((n) => n.folder === '0. Inbox' && homeFolder(n));
 export const growing = (vault) => vault.list((n) => (inside(n, '0. Inbox') || inside(n, '6. Resources')) && n.props.kind === '생각' && n.props.importance !== '아카이브' && (isEmpty(n.props.stage) || n.props.stage === '임시'))
   .sort((a, b) => ageOf(b) - ageOf(a));

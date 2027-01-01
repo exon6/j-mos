@@ -105,3 +105,12 @@ test('새벽 4시 전에 적는 감사는 전날 것이다', () => {
   assert.equal(rec.nightOf('2026-03-01', '00:30'), '2026-02-28');
   assert.equal(rec.nightOf('2026-03-01', '04:00'), '2026-03-01');
 });
+
+test('자동 정리한 메모를 사흘 보여 주고 되돌리면 안 나눈 메모가 된다', () => {
+  const on = { entity: '자료', kind: '생각', stage: '임시', auto_sorted: '2026-03-04', private: true };
+  const vault = vaultOf({ '6. Resources/Thoughts/가.md': [on], '0. Inbox/나.md': [{ auto_sorted: '2026-03-04', review_question: '무슨 뜻?' }] });
+  assert.deepEqual(rec.autoSorted(vault, '2026-03-06').map((n) => n.name), ['가']);
+  assert.equal(rec.autoSorted(vault, '2026-03-07').length, 0);
+  assert.deepEqual(rec.unsorted(vault).map((n) => n.name), ['나']);
+  assert.deepEqual(rec.unsortPatch({ props: on }), { entity: null, kind: null, stage: null });
+});

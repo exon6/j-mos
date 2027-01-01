@@ -1,7 +1,7 @@
-import { KINDS, TASK_TYPES, ageOf, boxNames, consultNote, consultPrompt, growing, homeFolder, misplaced, parseConsult, parseWhen, sortingPatch, suggestKind, unsorted } from '../core/records.js';
+import { KINDS, TASK_TYPES, ageOf, autoSorted, boxNames, consultNote, consultPrompt, growing, homeFolder, kindOf, misplaced, parseConsult, parseWhen, sortingPatch, suggestKind, unsorted, unsortPatch } from '../core/records.js';
 import { koreanDate, linkNames, today } from '../core/util.js';
 import { notePath } from '../core/vault.js';
-import { field, html, list, nameOf, options, row, section } from '../html.js';
+import { field, html, list, nameOf, noteHref, options, row, section } from '../html.js';
 import { rendered } from '../markdown.js';
 import * as thoughts from './thoughts.js';
 
@@ -25,10 +25,12 @@ function desk(app) {
   const ripening = growing(app.vault);
   const lost = misplaced(app.vault);
   const card = waiting[0];
+  const auto = autoSorted(app.vault).filter((n) => !moving.has(n.path));
   return {
     lead: card ? `분류할 메모 ${total}건` : '',
     body: html`${thoughts.flow(app)}<div class="cols"><div>
       ${card ? sorter(app, card) : html`<p class="empty">${total ? `${total}건을 나중으로 미뤘습니다.` : '분류할 메모가 없습니다.'}</p>${total ? html`<button type="button" data-act="again">미룬 메모 보기</button>` : ''}`}
+      ${auto.length ? section('자동으로 정리한 메모', html`<ul class="list">${auto.map((n) => html`<li class="auto"><a href="${n.props.kind === '생각' ? thoughts.thinkHref(n.path) : noteHref(n.path)}"><b>${kindOf(n)}</b> ${nameOf(n)}${n.props.summary ? html`<small>${n.props.summary}</small>` : ''}</a><button type="button" class="plain" data-act="unsort" data-arg="${n.path}">되돌리기</button></li>`)}</ul>`) : ''}
       ${lost.length ? section('제자리로 옮길 노트', html`<p>분류는 끝났지만 수집함에 남아 있는 노트 ${lost.length}건입니다.</p><button type="button" data-act="tidy">폴더로 옮기기</button>`) : ''}
 </div><div>${thoughts.memory(app)}
       ${section('다듬는 중', html`${list(ripening.slice(0, 6).map(ripenRow), '다듬을 생각이 없습니다.')}
@@ -50,6 +52,7 @@ function sorter(app, note) {
   return html`<article class="sorter">
     <h2>${nameOf(note)}</h2>
     <div class="prose">${rendered(note.body, app.vault, note)}</div>
+    ${note.props.review_question ? html`<p class="notice">${note.props.review_question} <a href="${noteHref(note.path)}">글에 답 적기</a></p>` : ''}
     <p class="hint">${koreanDate(String(note.ctime || today()).slice(0, 10))}에 적음</p>
     <div class="choices">${mainKinds(note).map((k, i) => html`<button type="button" class="${i ? '' : 'primary'}" data-act="sort" data-arg="${note.path}" data-kind="${k}">${kindLabel(k)}${['할일', '일정'].includes(k) && when.date ? ` · ${koreanDate(when.date)}` : ''}</button>`)}
       <button type="button" class="plain" data-act="later" data-arg="${note.path}">나중에</button></div>
@@ -117,6 +120,16 @@ export const actions = {
   sortForm(app, form) {
     const f = form.elements;
     return apply(app, form.dataset.arg, { kind: f.kind.value, title: f.title.value.trim(), box: f.box.value, date: f.date.value, time: f.time.value, taskType: f.taskType.value, done: f.done.checked, answer: f.answer.value, keepAnswer: f.keepAnswer.checked });
+  },
+  /** 자동 분류만 되돌린다. 덧붙인 글은 지우지 않고 남겨 둔다. */
+  async unsort(app, el) {
+    const note = app.vault.get(el.dataset.arg);
+    moving.add(note.path);
+    app.redraw();
+    try {
+      await app.vault.move([{ from: note.path, to: notePath('0. Inbox', note.name), patch: unsortPatch(note) }], { message: `feat(inbox): ${note.name} 자동 분류 되돌리기` });
+      app.toast('분류할 메모로 되돌렸습니다.');
+    } finally { moving.delete(note.path); app.redraw(); }
   },
   later(app, el) { later.add(el.dataset.arg); app.redraw(); },
   again(app) { later.clear(); app.redraw(); },
