@@ -22,7 +22,7 @@ const PUBLIC_DATA = '../data';
 const DEFAULT_REPO = 'exon6/j-mos-vault';
 const KEYS = { token: 'sigma_web_pat', locked: 'sigma_web_pat_enc', expires: 'sigma_web_pat_expiry', repo: 'sigma_web_repo', recent: 'jmos_recent_writes_v1', theme: 'sigma_web_theme_v2', motion: 'jmos_background_v1' };
 const SCREENS = { today: todayScreen, record, sort, think, weave, find, invest: investScreen, stock, note, edit: note.editor, view: find.view, settings };
-const TABS = [['today', '오늘', 'sun'], ['record', '기록', 'pen'], ['sort', '생각', 'bulb'], ['find', '찾기', 'search'], ['invest', '투자', 'chart']];
+const TABS = [['today', '오늘', 'sun'], ['sort', '생각', 'bulb'], ['find', '찾기', 'search'], ['invest', '투자', 'chart']];
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -52,6 +52,8 @@ let current = { name: '', arg: '' };
 
 function route() {
   const [name, ...rest] = location.hash.slice(1).split('/');
+  // 기록 탭은 오늘 화면에 합쳤다
+  if (name === 'record' && !record.hasPage(rest[0])) { history.replaceState(null, '', '#today'); return { name: 'today', arg: '' }; }
   return { name: SCREENS[name] ? name : 'today', arg: rest.map(decodeURIComponent).join('/') };
 }
 
@@ -157,6 +159,32 @@ document.addEventListener('input', (e) => {
   if (!main.contains(e.target)) return;
   if (e.target.form && !e.target.closest('[data-kept]')) typed = true;
   SCREENS[current.name].input?.(app, e.target);
+});
+// 끌어 놓기와 붙여 넣기. 받는 화면이 아니면 파일이 브라우저에서 열려 앱이 사라지지 않게만 막는다.
+const marking = (on) => main.querySelector('.catch')?.classList.toggle('is-over', on);
+document.addEventListener('dragover', (e) => {
+  const mine = e.dataTransfer.types.includes('Files');
+  if (!mine && !e.target.closest?.('.catch')) return;
+  if (!mine && e.target.matches('textarea')) return;
+  e.preventDefault();
+  marking(true);
+});
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) marking(false); });
+document.addEventListener('dragend', () => marking(false));
+document.addEventListener('drop', (e) => {
+  marking(false);
+  const hasFiles = e.dataTransfer.types.includes('Files');
+  if (!hasFiles && (!e.target.closest?.('.catch') || e.target.matches('textarea'))) return;
+  e.preventDefault();
+  const screen = SCREENS[current.name];
+  if (screen.dropped && !document.querySelector('dialog[open]')) screen.dropped(app, e.dataTransfer); else toast('사진과 파일은 오늘 화면에 놓아 주세요.');
+});
+document.addEventListener('paste', (e) => {
+  const data = e.clipboardData;
+  // 글을 함께 복사했으면 글을 그대로 붙여 넣는다
+  if (!data?.files.length || data.types.includes('text/plain') || !SCREENS[current.name].dropped || document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  SCREENS[current.name].dropped(app, data);
 });
 main.addEventListener('focusout', () => setTimeout(() => { if (missed) schedule(); }, 400)); // 누르던 단추가 사라지지 않게 조금 기다린다
 document.addEventListener('change', (e) => {

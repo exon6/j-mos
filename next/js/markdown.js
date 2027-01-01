@@ -19,7 +19,7 @@ export function inline(text, vault) {
   });
   s = s.replace(/!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)/g, '<img src="$2" alt="$1" loading="lazy" referrerpolicy="no-referrer">');
   s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, href) => (/^https:\/\/sigma-inbox\./.test(href)
-    ? `<a href="#record">${label.replace(/\s*↗$/, '')}</a>` : `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`));
+    ? `<a href="#today">${label.replace(/\s*↗$/, '')}</a>` : `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`));
   s = s.replace(/\[([^\]]+)\]\((obsidian:[^)]*)\)/g, '$1');
   s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/==([^=\n]+)==/g, '<mark>$1</mark>').replace(/~~([^~\n]+)~~/g, '<del>$1</del>');

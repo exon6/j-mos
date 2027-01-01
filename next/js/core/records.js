@@ -119,6 +119,13 @@ export function buildLink({ url, title, note = '', body = '' }) {
   return { path: notePath('Clippings', name), raw: fm.build({ title: name, source: url, created: today(), tags: ['clippings'], captured_via: SOURCE }, `\n${memo}${body.trim()}\n`) };
 }
 
+/** 주소로 시작하는 글을 주소와 나머지로 나눈다 */
+export function splitLink(text) {
+  const m = String(text ?? '').trim().match(/^(https?:\/\/\S+)\s*([\s\S]*)$/i);
+  return m ? { url: m[1], rest: m[2].trim() } : null;
+}
+export const LONG_READ = 600; // 주소 뒤에 이만큼 길게 붙여 넣은 글은 웹 글 원본으로 본다
+
 /** 참고 노트의 메모 한 항목 */
 export function referenceEntry({ point = '', thought = '', images = [] }) {
   return [

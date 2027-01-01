@@ -53,14 +53,15 @@ export function render(app) {
     title: koreanDate(now),
     body: html`<div class="cols"><div>
       <button type="button" class="focus" id="one" data-act="oneThing"><small>오늘의 한 가지</small>${isEmpty(daily.one_thing) ? '정하기' : daily.one_thing}</button>
-      ${record.memoForm(app, { rows: 1, compact: true })}
+      ${record.memoForm(app)}
       ${section('할 일', html`${list(shown.slice(0, SHOW), readonly ? '볼트에 연결하면 할 일이 보입니다.' : app.link.state === 'loading' ? '불러오는 중입니다.' : '오늘 할 일이 없습니다.')}
         ${shown.length > SHOW ? html`<details id="more-tasks"><summary>${shown.length - SHOW}건 더 보기</summary>${list(shown.slice(SHOW), '')}</details>` : ''}
         ${tasks.done.length ? html`<details id="done-tasks"><summary>오늘 끝낸 일 ${tasks.done.length}건</summary>${list(tasks.done.map((n) => taskRow(n)), '')}</details>` : ''}`, html`<a class="more" href="#view/tasks">전체 보기</a>`)}
       ${tasks.soon.length ? section('앞으로 7일', list(tasks.soon.slice(0, SHOW).map((n) => taskRow(n, `${koreanDate(n.props.do_date)}${n.props.planned_time ? ` ${n.props.planned_time}` : ''}`)), '')) : ''}
+      ${record.recent(app)}
       </div><div>
       ${section('습관', html`<div class="toggles">${HABITS.map(([key, label]) => html`<label class="toggle"><input type="checkbox" id="${key}" data-act="habit" data-arg="${key}" ${daily[key] === true ? html`checked` : ''}><span>${label}</span></label>`)}</div>
-        <p class="hint week">이번 주 ${kept[0].days}일 가운데 ${kept.map((h) => `${h.label} ${h.kept}일`).join(', ')}</p>`)}
+        <p class="hint week">이번 주 ${kept[0].days}일 가운데 ${kept.map((h) => `${h.label} ${h.kept}일`).join(', ')}</p>`, html`<a href="#record/journal">저널 쓰기</a>`)}
       ${section('투자', html`<ul class="list"><li><a class="row row--wrap" href="#invest"><span class="row__title">${invest}</span></a></li></ul>${glance(app, invest.includes('기준'))}`)}
       ${checks.length ? section('확인할 것', list(checks, '')) : ''}
       ${idea ? section('다시 볼 생각', list([row({ title: nameOf(idea), meta: unseen === null ? '처음' : `${unseen}일 전`, href: thinkHref(idea.path) })], '')) : ''}</div></div>`,
@@ -69,10 +70,10 @@ export function render(app) {
 
 export const ready = (app) => { app.loadMarket(); };
 
-export const { input } = record;
+export const { input, dropped } = record;
 
 export const actions = {
-  save: record.actions.save,
+  save: record.actions.save, pick: record.actions.pick, dropPhoto: record.actions.dropPhoto, dropFile: record.actions.dropFile,
   async oneThing(app) {
     const now = today();
     const value = app.vault.get(dailyPath(now))?.props.one_thing || '';

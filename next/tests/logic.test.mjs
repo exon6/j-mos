@@ -94,3 +94,9 @@ test('이번 주 습관은 월요일부터 오늘까지만 센다', () => {
   const [exercise, fasting] = rec.habitWeek(vault, DAY);
   assert.deepEqual([exercise.kept, exercise.days, fasting.kept], [2, 3, 0]);
 });
+
+test('주소로 시작하는 글만 링크로 나눈다', () => {
+  assert.deepEqual(rec.splitLink(' https://example.com/a \n\n읽어 볼 것'), { url: 'https://example.com/a', rest: '읽어 볼 것' });
+  assert.deepEqual(rec.splitLink('https://example.com/a'), { url: 'https://example.com/a', rest: '' });
+  assert.equal(rec.splitLink('읽어 볼 것 https://example.com/a'), null);
+});

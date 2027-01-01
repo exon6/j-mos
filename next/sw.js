@@ -1,5 +1,5 @@
 // 인터넷이 없어도 앱이 열리게 한다. 연결돼 있으면 늘 최신 파일을 쓴다.
-const CACHE = 'jmos-next-6';
+const CACHE = 'jmos-next-7';
 const FILES = [
   './', './app.css', './manifest.webmanifest',
   './js/app.js', './js/charts.js', './js/cache.js', './js/html.js', './js/images.js', './js/markdown.js',
