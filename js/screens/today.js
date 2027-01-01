@@ -1,5 +1,5 @@
 import { allocate, allocationLine, readPlan } from '../core/invest.js';
-import { HABITS, dailyPath, growing, habitWeek, misplaced, projectsDue, saveDaily, stocksDue, todayTasks, tradesDue, unsorted, weekDue, weekWritten } from '../core/records.js';
+import { HABITS, THANKS, dailyPath, growing, habitWeek, misplaced, nightOf, projectsDue, saveDaily, stocksDue, todayTasks, tradesDue, unsorted, weekDue, weekWritten } from '../core/records.js';
 import { daysBetween, isEmpty, koreanDate, today } from '../core/util.js';
 import { garden, revisit, seenDays } from '../core/thoughts.js';
 import { field, html, list, nameOf, noteHref, row, section, taskRow } from '../html.js';
@@ -47,6 +47,8 @@ export function render(app) {
   const unseen = idea && seenDays(idea, now);
   const invest = investLine(app);
   const kept = habitWeek(vault, now);
+  const thanks = vault.get(dailyPath(nightOf(now)))?.props || {};
+  const said = THANKS.filter(([k]) => thanks[k]);
   const readonly = app.link.state === 'public' || app.link.state === 'none';
 
   return {
@@ -61,7 +63,8 @@ export function render(app) {
       ${record.recent(app)}
       </div><div>
       ${section('습관', html`<div class="toggles">${HABITS.map(([key, label]) => html`<label class="toggle"><input type="checkbox" id="${key}" data-act="habit" data-arg="${key}" ${daily[key] === true ? html`checked` : ''}><span>${label}</span></label>`)}</div>
-        <p class="hint week">이번 주 ${kept[0].days}일 가운데 ${kept.map((h) => `${h.label} ${h.kept}일`).join(', ')}</p>`, html`<a href="#record/journal">저널 쓰기</a>`)}
+        <p class="hint week">이번 주 ${kept[0].days}일 가운데 ${kept.map((h) => `${h.label} ${h.kept}일${h.goal ? `(목표 ${h.goal}일)` : ''}`).join(', ')}</p>`, html`<a href="#record/journal">저널 쓰기</a>`)}
+      ${section('오늘의 감사', said.length ? html`<ul class="said">${said.map(([k, who]) => html`<li><b>${who}</b> ${thanks[k]}</li>`)}</ul>` : html`<p class="hint">자기 전에 한마디씩 적어 보세요.</p>`, html`<a href="#record/thanks">${said.length ? '고치기' : '적기'}</a>`)}
       ${section('투자', html`<ul class="list"><li><a class="row row--wrap" href="#invest"><span class="row__title">${invest}</span></a></li></ul>${glance(app, invest.includes('기준'))}`)}
       ${checks.length ? section('확인할 것', list(checks, '')) : ''}
       ${idea ? section('다시 볼 생각', list([row({ title: nameOf(idea), meta: unseen === null ? '처음' : `${unseen}일 전`, href: thinkHref(idea.path) })], '')) : ''}</div></div>`,

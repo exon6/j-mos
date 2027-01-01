@@ -366,6 +366,8 @@ dialog .field { margin-top: 14px; }
 dialog .actions { margin-top: 18px; }
 @media (min-width: 900px) { dialog { margin: auto; border-radius: 20px; } }
 #toast { position: fixed; z-index: 3; inset: auto 16px calc(76px + env(safe-area-inset-bottom)); align-items: center; justify-content: space-between; gap: 12px; max-width: 480px; margin: auto; padding: 8px 16px; min-height: 48px; border-radius: var(--radius); background: var(--ink); color: var(--bg); }
+.said { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.said b { margin-right: 6px; }
 #toast:not([hidden]) { display: flex; }
 #toast.is-bad { background: var(--red); }
 #toast button { border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 4px; flex: none; }

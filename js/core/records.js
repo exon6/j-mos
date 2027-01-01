@@ -2,7 +2,7 @@
 // 추천은 낱말 규칙일 뿐이다. 애매하면 메모로 남기고 분류는 사용자가 정한다.
 
 import * as fm from './frontmatter.js';
-import { addDays, asList, baseName, day, daysBetween, isEmpty, isoWeek, linkNames, safeTitle, titleFrom, today, weekday } from './util.js';
+import { addDays, asList, baseName, clock, day, daysBetween, isEmpty, isoWeek, linkNames, safeTitle, titleFrom, today, weekday } from './util.js';
 import { notePath } from './vault.js';
 
 export const SOURCE = 'J·MOS 웹';
@@ -233,11 +233,12 @@ export function consultNote(name, answer) {
 // ---------- 저널과 회고 ----------
 
 export const JOURNAL = [['one_thing', '오늘의 한 가지'], ['learned', '배운 것'], ['win', '해낸 것'], ['miss', '놓친 것'], ['tomorrow', '내일 바꿀 것']];
-export const HABITS = [['habit_운동', '운동'], ['habit_저녁금식', '저녁 금식'], ['habit_공부', '공부']];
+// 속성, 이름, 일주일 목표(있을 때만)
+export const HABITS = [['habit_운동', '운동', 3], ['habit_청소', '청소'], ['habit_저녁금식', '저녁 금식'], ['habit_공부', '공부']];
 /** 이번 주 월요일부터 오늘까지 습관마다 지킨 날 수 */
 export function habitWeek(vault, base = today()) {
   const days = Array.from({ length: weekday(base) }, (_, i) => vault.get(dailyPath(addDays(base, -i)))?.props || {});
-  return HABITS.map(([key, label]) => ({ key, label, kept: days.filter((p) => p[key] === true).length, days: days.length }));
+  return HABITS.map(([key, label, goal]) => ({ key, label, goal, kept: days.filter((p) => p[key] === true).length, days: days.length }));
 }
 export const WEEKLY = [
   ['best', '이번 주 가장 큰 성과는?'],
@@ -261,6 +262,11 @@ export function blankDaily(vault, date) {
 }
 
 export const saveDaily = (vault, date, fields) => vault.upsert(dailyPath(date), fields, () => blankDaily(vault, date), `docs(daily): update ${date} via J·MOS`);
+
+// 자기 전에 둘이 한마디씩. 그날 저널의 속성으로 남는다.
+export const THANKS = [['thanks', '나'], ['thanks_with', '함께한 사람']];
+/** 자정을 넘겨 적어도 새벽 4시 전이면 하루가 끝나지 않은 것으로 본다 */
+export const nightOf = (base = today(), time = clock()) => (time < '04:00' ? addDays(base, -1) : base);
 
 /** 토·일은 이번 주, 월요일은 지난주 회고를 쓸 때다 */
 export function weekDue(base = today()) {

@@ -1,5 +1,5 @@
 import * as fm from '../core/frontmatter.js';
-import { HABITS, JOURNAL, KINDS, LONG_READ, WEEKLY, appendTo, boxNames, buildLink, buildRecord, calendarLink, dailyPath, findReference, parseWhen, readClipping, readWeekly, referenceEntry, saveDaily, saveWeekly, splitLink, suggestKind, weekDue, weeklyPath } from '../core/records.js';
+import { HABITS, JOURNAL, KINDS, LONG_READ, THANKS, WEEKLY, appendTo, boxNames, buildLink, buildRecord, calendarLink, dailyPath, findReference, nightOf, parseWhen, readClipping, readWeekly, referenceEntry, saveDaily, saveWeekly, splitLink, suggestKind, weekDue, weeklyPath } from '../core/records.js';
 import { addDays, baseName, bytesToBase64, clock, isoWeek, koreanDate, titleFrom, today, withRo } from '../core/util.js';
 import { field, html, list, noteHref, noteRow, options } from '../html.js';
 import { shrink } from '../images.js';
@@ -128,6 +128,17 @@ const PAGES = {
         <p class="week"><a href="#record/weekly">주간 회고 쓰기</a></p>`,
     };
   },
+  thanks(app) {
+    const date = nightOf();
+    const words = { ...app.vault.get(dailyPath(date))?.props, ...(draft().thanks?.day === date ? draft().thanks.words : {}) };
+    return {
+      title: '오늘의 감사', lead: koreanDate(date),
+      body: html`<form data-act="saveThanks" data-arg="${date}" class="stack">
+        ${THANKS.map(([k, who]) => area(k, who, words[k] ?? '', 2))}
+        <p class="hint">칸을 누르고 키보드의 마이크로 말해도 됩니다.</p>
+        <button type="submit" class="primary">저장</button></form>`,
+    };
+  },
   weekly(app) {
     const week = weekDue() || isoWeek(today());
     const other = isoWeek(addDays(today(), -7));
@@ -151,6 +162,9 @@ export function input(app, el) {
     const date = journalDay || today();
     const old = draft().journal?.day === date ? draft().journal.fields : {};
     keep({ journal: { day: date, fields: { ...old, [name]: el.type === 'checkbox' ? el.checked : name === 'energy' ? Number(value) || '' : value.trim() } } });
+  } else if (form.dataset.act === 'saveThanks') {
+    const day = form.dataset.arg;
+    keep({ thanks: { day, words: { ...(draft().thanks?.day === day ? draft().thanks.words : {}), [name]: value } } });
   } else if (form.dataset.act === 'saveWeek') {
     const week = form.dataset.arg;
     keep({ weekly: { week, answers: { ...(draft().weekly?.week === week ? draft().weekly.answers : {}), [name]: value } } });
@@ -263,6 +277,13 @@ export const actions = {
     await finish(app, saveDaily(app.vault, date, fields), ['journal']);
   },
   otherWeek(app, el) { keep({ weekly: { week: el.dataset.arg, answers: {} } }); app.redraw(); },
+  async saveThanks(app, form) {
+    const date = form.dataset.arg;
+    const words = Object.fromEntries(THANKS.map(([k]) => [k, form.elements[k].value.trim()]));
+    const before = app.vault.get(dailyPath(date))?.props || {};
+    if (!THANKS.some(([k]) => before[k]) && !Object.values(words).some(Boolean)) throw new Error('한마디라도 적어 주세요.');
+    await finish(app, saveDaily(app.vault, date, words), ['thanks']);
+  },
   async saveWeek(app, form) {
     const week = form.dataset.arg;
     const answers = Object.fromEntries(WEEKLY.map(([k]) => [k, form.elements[k].value]));
