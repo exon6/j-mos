@@ -63,8 +63,10 @@ test('투자 금액은 하루 금액과 늘 같고 시장 자료가 없으면 �
 test('200일선보다 조금 낮을 때 위에 있다고 말하지 않는다', () => {
   const at = (qqq) => allocate({ backtest: { latest: { qqq, sma200: 100, dd_pct: -10, vix: 15, date: DAY } } }, readPlan(new FakeStorage()));
   assert.equal(at(99).phase, 'pullback');
+  assert.equal(at(99).above, true);
   assert.match(at(99).note, /1\.0% 아래/);
   assert.equal(at(97).phase, 'broken');
+  assert.equal(at(97).above, false);
 });
 
 test('오늘 할 일과 지연된 일을 나눈다', () => {

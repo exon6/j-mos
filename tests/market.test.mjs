@@ -57,6 +57,18 @@ test('시장 점수는 정한 규칙대로 더한다', () => {
   assert.equal(marketScore(market('REFLATION', 18), ['bullish']).why.at(-1).points, 4);
 });
 
+test('200일선 아래에서는 점수는 그대로 두고 레버리지 중단을 알린다', () => {
+  const m = market('REFLATION', 18);
+  const pure = marketScore(m, []);
+  assert.equal(pure.range, 'QLD 55~70%');
+  assert.equal(pure.leveragePaused, false);
+  const up = marketScore(m, [], { phase: 'rise', above: true });
+  assert.deepEqual([up.score, up.mode, up.range, up.leveragePaused], [pure.score, pure.mode, pure.range, false]);
+  const down = marketScore(m, [], { phase: 'broken', above: false });
+  assert.deepEqual([down.score, down.mode, down.range, down.leveragePaused], [pure.score, pure.mode, '200일선 이탈로 레버리지 중단', true]);
+  assert.match(marketScore(m, [], { phase: 'bear' }).range, /레버리지 중단/);
+});
+
 test('종목 신호는 경계값을 지킨다', () => {
   const names = (row) => signals(row, '2026-01-10').map((x) => x.label);
   assert.deepEqual(names({ z_score: -0.69, change_pct: 2.9 }), []);
