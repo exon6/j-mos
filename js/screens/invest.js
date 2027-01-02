@@ -47,7 +47,7 @@ const vixWord = (v) => (v === null ? '자료 없음' : v >= 25 ? '크게 흔들�
 const tile = (label, value, note, values = []) => html`<li><span>${label}</span><b>${value}</b><small>${note}</small>${spark(values)}</li>`;
 
 function mood(app, more = '') {
-  const score = marketScore(app.market, macroStances(app.vault));
+  const score = marketScore(app.market, macroStances(app.vault), allocate(app.market, readPlan(localStorage)));
   const m = app.market.macro;
   const series = (id) => m?.indicators?.[id];
   if (!score) return '';

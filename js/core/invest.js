@@ -98,7 +98,7 @@ export function allocate(market, plan) {
   let held = null;
   if (plan.strategy !== 'M1') held = !above ? HELD_BELOW[plan.strategy] : boost ? [0, 0.5, 0.5, 0] : [0, 10 / 12, 2 / 12, 0];
   return {
-    phase, name: PHASES[phase].name, note: above && gap < 0 ? `QQQ가 200일선보다 ${-gap < 0.1 ? '아주 조금' : `${(-gap).toFixed(1)}%`} 아래지만, 2% 넘게 내려가야 이탈로 봅니다.` : PHASES[phase].note, price, sma200, gap, drop, vix, daily, held,
+    phase, above, name: PHASES[phase].name, note: above && gap < 0 ? `QQQ가 200일선보다 ${-gap < 0.1 ? '아주 조금' : `${(-gap).toFixed(1)}%`} 아래지만, 2% 넘게 내려가야 이탈로 봅니다.` : PHASES[phase].note, price, sma200, gap, drop, vix, daily, held,
     parts: CODES.map((code, i) => ({ code, share: daily[i], amount: Number((plan.daily * daily[i]).toFixed(1)) })).filter((x) => x.share > 0),
     live, asOf: live ? String(market.snapshot?.generated_at || market.snapshot?.updated_at || '').slice(0, 10) : last.date || '',
   };

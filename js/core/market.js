@@ -43,8 +43,8 @@ export function spreadOf(macro) {
 
 const REGIMES = [['GOLDILOCKS', 18, '성장은 오르고 물가는 내리는 국면'], ['REFLATION', 8, '성장과 물가가 함께 오르는 국면'], ['STAGFLATION', -22, '성장은 내리고 물가는 오르는 국면'], ['DEFLATION', -18, '성장과 물가가 함께 내리는 국면'], ['RECESSION', -18, '경기 침체 국면']];
 
-/** 60점에서 시작해 국면, 변동성, 금리차, 내가 모은 뉴스로 더하고 뺀다. 이유를 함께 돌려준다. */
-export function marketScore(market, stances = []) {
+/** 60점에서 시작해 국면, 변동성, 금리차, 내가 모은 뉴스로 더하고 뺀다. 이유를 함께 돌려준다. allocate 결과를 주면 200일선 아래일 때 레버리지 중단을 알린다. */
+export function marketScore(market, stances = [], allocation = null) {
   if (!market?.macro?.regime) return null;
   const regime = String(market.macro.regime.current_regime || '').toUpperCase();
   const why = [];
@@ -63,7 +63,9 @@ export function marketScore(market, stances = []) {
   add(Math.max(-15, Math.min(15, (recent.filter((s) => s === 'bullish').length - recent.filter((s) => s === 'bearish').length) * 4)), '내가 모은 매크로 뉴스의 분위기');
   const score = Math.max(10, Math.min(95, Math.round(60 + why.reduce((n, x) => n + x.points, 0))));
   const [mode, range] = score >= 72 ? ['공격 유지', 'QLD 70~80%'] : score < 45 ? ['방어', 'QLD 35~50%, 현금 늘리기'] : ['표준', 'QLD 55~70%'];
-  return { score, mode, range, why, vix, spread, regime: found?.[2] || '' };
+  // 점수는 그대로 두고, 200일선 아래라 레버리지를 멈추는 국면이면 표시하는 비중 안내만 바꾼다
+  const paused = Boolean(allocation) && (allocation.above === false || ['broken', 'bear', 'panic'].includes(allocation.phase));
+  return { score, mode, range: paused ? '200일선 이탈로 레버리지 중단' : range, why, vix, spread, regime: found?.[2] || '', leveragePaused: paused };
 }
 
 export const macroStances = (vault) => vault.list((n) => n.path.startsWith('10. Equity Desk/01_Macro_Desk/Clippings/') || n.props.entity === '매크로뉴스')
