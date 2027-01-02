@@ -12,7 +12,7 @@ export function render(app) {
         const check = p && p.kind !== 'error';
         return html`<li class="row row--wrap"><span class="row__title">${baseName(x.path)}</span><span class="row__text ${p ? 'is-late' : ''}">${check ? `확인 필요: ${p.message}` : p ? p.message : '이 기기에 보관 중'}</span>
           <span class="actions">${check ? html`<button type="button" data-act="settle" data-arg="${x.path}">확인하기</button>` : ''}<button type="button" class="plain" data-act="copyItem" data-arg="${x.path}">내용 복사</button></span></li>`;
-      })}</ul>${app.connected ? html`<button type="button" data-act="flushNow">지금 다시 저장</button>` : ''}` : html`<p>모든 기록이 볼트에 저장되었습니다.</p>`)}
+      })}</ul>${app.connected ? html`<button type="button" data-act="flushNow">지금 다시 저장</button>` : ''}` : app.connected ? html`<p>모든 기록이 볼트에 저장되었습니다.</p>` : html`<p>볼트에 연결하지 않았습니다. 새 기록은 이 기기에만 보관되고, 연결하면 볼트에 저장됩니다.</p>`)}
       ${section('볼트 연결', app.connected ? html`<p>${app.repo}에 연결되어 있습니다.${app.expires ? ` 토큰은 ${app.expires}에 만료됩니다.` : ''}</p>${app.link.message ? html`<p class="notice">${app.link.message}</p>` : ''}
         <div class="actions"><button type="button" data-act="refresh">노트 새로 받기</button><button type="button" class="plain" data-act="disconnect">연결 끊기</button></div>
         <details id="reconnect"><summary>토큰 바꾸기</summary>${tokenForm(app)}</details>` : html`${app.hasLockedToken ? html`<form data-act="unlock" class="stack">${field('이전에 정한 비밀번호', html`<input type="password" name="password" autocomplete="current-password" required>`)}<button type="submit" class="primary">잠금 풀기</button></form>` : ''}${tokenForm(app)}`)}
